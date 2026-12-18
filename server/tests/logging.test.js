@@ -4,6 +4,7 @@ import app from '../src/app.js';
 import Product from '../src/models/Product.js';
 import Order from '../src/models/Order.js';
 import Cart from '../src/models/Cart.js';
+import RefreshToken from '../src/models/RefreshToken.js';
 import { seed } from '../src/seed/seed.js';
 import { setLogSink, cleanFields, logSecurity, emailId } from '../src/utils/logger.js';
 import { connectTestDb, disconnectTestDb, freshIp } from './helpers/db.js';
@@ -63,7 +64,8 @@ describe('M-4: authentication events', () => {
     const res = await login('admin@blinkopen.test', 'Admin@1234');
     const old = res.headers['set-cookie'].find((c) => c.startsWith('refresh_token=')).split(';')[0];
     await request(app).post('/api/auth/refresh').set('Cookie', old);
-    await request(app).post('/api/auth/refresh').set('Cookie', old); // replay
+    await RefreshToken.updateMany({ rotatedAt: { $ne: null } }, { rotatedAt: new Date(Date.now() - 60_000) });
+    await request(app).post('/api/auth/refresh').set('Cookie', old); // replay after the race window
     expect(events('auth.refresh.reuse_detected')).toHaveLength(1);
   });
 

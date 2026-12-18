@@ -8,6 +8,8 @@ const refreshTokenSchema = new mongoose.Schema(
     tokenHash: { type: String, required: true, unique: true },
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null },
+    // set only when the token was replaced by a newer one (NOT on logout/theft revoke)
+    rotatedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

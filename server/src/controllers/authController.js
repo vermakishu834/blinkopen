@@ -7,6 +7,13 @@ import {
   hashPassword, verifyPassword, startSession, clearSessionCookies,
 } from '../services/authService.js';
 
+// Two browser tabs can refresh at the same moment with the same token. The second one arrives a
+// split second after the first rotated it. That is a harmless race, not theft, so within this
+// window we answer "ok" WITHOUT sending new cookies (the browser already has fresh ones from
+// the first request, because tabs share cookies). An attacker replaying a stolen token in this
+// window gets nothing. After the window, reuse = theft.
+const ROTATION_GRACE_MS = 10_000;
+
 // One message for BOTH wrong email and wrong password.
 const BAD_LOGIN = 'Invalid email or password';
 
@@ -50,6 +57,9 @@ export async function refresh(req, res) {
     throw new AppError(401, 'Please log in');
   }
   if (record.revokedAt) {
+    if (record.rotatedAt && Date.now() - record.rotatedAt.getTime() <= ROTATION_GRACE_MS) {
+      return res.json({ ok: true, graceful: true });
+    }
     // An already-used token came back: it was probably stolen. Kill ALL this user's sessions.
     logSecurity('auth.refresh.reuse_detected', { userId: String(record.user), ip: req.ip });
     await RefreshToken.updateMany(
@@ -62,9 +72,14 @@ export async function refresh(req, res) {
   // Atomically revoke (so two parallel requests can't both use it), then issue a new pair.
   const claimed = await RefreshToken.findOneAndUpdate(
     { _id: record._id, revokedAt: null },
-    { revokedAt: new Date() }
+    { revokedAt: new Date(), rotatedAt: new Date() }
   );
-  if (!claimed) throw new AppError(401, 'Please log in');
+  if (!claimed) {
+    // Lost a same-millisecond race against another tab: if that tab rotated it, all is well.
+    const fresh = await RefreshToken.findById(record._id);
+    if (fresh?.rotatedAt) return res.json({ ok: true, graceful: true });
+    throw new AppError(401, 'Please log in');
+  }
   await startSession(res, record.user);
   res.json({ ok: true });
 }

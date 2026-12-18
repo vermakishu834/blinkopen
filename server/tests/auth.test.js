@@ -136,7 +136,7 @@ describe('sessions: /me, refresh rotation, logout', () => {
     expect(res.status).toBe(401);
   });
 
-  it('rotates refresh tokens; reusing an old one revokes every session', async () => {
+  it('rotates refresh tokens; reusing an old one (after the grace window) revokes every session', async () => {
     const first = await signup();
     const oldRefresh = cookiesOf(first).find((c) => c.startsWith('refresh_token=')).split(';')[0];
 
@@ -145,9 +145,45 @@ describe('sessions: /me, refresh rotation, logout', () => {
     const newRefresh = cookiesOf(r1).find((c) => c.startsWith('refresh_token=')).split(';')[0];
     expect(newRefresh).not.toBe(oldRefresh);
 
-    // Attacker replays the OLD token -> rejected AND the new token dies too (theft detected).
+    // Time passes (more than the 10 second race window)...
+    await RefreshToken.updateMany({ rotatedAt: { $ne: null } }, { rotatedAt: new Date(Date.now() - 60_000) });
+
+    // ...then an attacker replays the OLD token -> rejected AND the new token dies too (theft detected).
     expect((await request(app).post('/api/auth/refresh').set('Cookie', oldRefresh)).status).toBe(401);
     expect((await request(app).post('/api/auth/refresh').set('Cookie', newRefresh)).status).toBe(401);
+  });
+
+  it('L-4: two tabs refreshing at once is a race, NOT theft (nobody is logged out)', async () => {
+    const first = await signup();
+    const refresh = cookiesOf(first).find((c) => c.startsWith('refresh_token=')).split(';')[0];
+    const [a, b] = await Promise.all([
+      request(app).post('/api/auth/refresh').set('Cookie', refresh),
+      request(app).post('/api/auth/refresh').set('Cookie', refresh),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const winners = [a, b].filter((r) => cookiesOf(r).length > 0);
+    const losers = [a, b].filter((r) => cookiesOf(r).length === 0);
+    expect(winners).toHaveLength(1); // one tab got fresh cookies...
+    expect(losers).toHaveLength(1); // ...the other got "ok" but NO cookies (nothing for an attacker)
+    // The fresh token keeps working: the session was not destroyed.
+    const fresh = cookiesOf(winners[0]).find((c) => c.startsWith('refresh_token=')).split(';')[0];
+    expect((await request(app).post('/api/auth/refresh').set('Cookie', fresh)).status).toBe(200);
+  });
+
+  it('L-4: replaying a just-rotated token right away yields no cookies', async () => {
+    const first = await signup();
+    const old = cookiesOf(first).find((c) => c.startsWith('refresh_token=')).split(';')[0];
+    await request(app).post('/api/auth/refresh').set('Cookie', old);
+    const replay = await request(app).post('/api/auth/refresh').set('Cookie', old);
+    expect(replay.status).toBe(200);
+    expect(cookiesOf(replay)).toHaveLength(0);
+  });
+
+  it('L-4: a token revoked by LOGOUT never gets the grace treatment', async () => {
+    const first = await signup();
+    const refresh = cookiesOf(first).find((c) => c.startsWith('refresh_token=')).split(';')[0];
+    await request(app).post('/api/auth/logout').set('Cookie', refresh);
+    expect((await request(app).post('/api/auth/refresh').set('Cookie', refresh)).status).toBe(401);
   });
 
   it('logout invalidates the refresh token server-side', async () => {
