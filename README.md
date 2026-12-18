@@ -56,7 +56,7 @@ BlinkOpen is my answer to the question *"how do I build a shop where those attac
 | Backend | Node.js, Express 4, Mongoose (MongoDB) |
 | Auth | JWT in httpOnly cookies, refresh-token rotation, bcrypt (cost 12) |
 | Validation / safety | zod, helmet, express-rate-limit, express-mongo-sanitize, sanitize-html, multer + file-type |
-| Testing | Vitest, supertest, mongodb-memory-server (**271 tests**) |
+| Testing | Vitest, supertest, mongodb-memory-server (**276 tests**) |
 | Hosting (free tier) | Vercel (frontend), Render (API), MongoDB Atlas (database) |
 
 I would pick the same stack again, with one change: **plain JavaScript** was a deliberate choice to focus on security and architecture. A natural next step is TypeScript.
@@ -156,7 +156,7 @@ blinkopen/
 │   ├── src/services/        pricing (the ONLY money maths), checkout, order status
 │   ├── src/controllers/ routes/ validators/
 │   ├── src/seed/            80 products + demo accounts
-│   └── tests/               207 server tests (incl. tests/security.test.js)
+│   └── tests/               212 server tests (incl. tests/security.test.js)
 ├── SECURITY.md              every protection, the attack, the test
 ├── DEPLOYMENT.md            step-by-step free deployment
 └── CLAUDE.md                project notes and conventions
@@ -202,7 +202,7 @@ The seed script refuses to put these public passwords on any non-local database.
 ### Tests
 
 ```bash
-cd server && npm test                 # 207 tests (in-memory MongoDB, nothing touches your data)
+cd server && npm test                 # 212 tests (in-memory MongoDB, nothing touches your data)
 cd server && npm run test:security    # just the security attack suite
 cd client && npm test                 # 64 tests
 npm audit                             # in each folder: 0 vulnerabilities

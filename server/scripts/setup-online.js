@@ -1,0 +1,79 @@
+// Prepares the ONLINE database. Run in your own terminal:  npm run setup:online
+// 1) asks for the Atlas connection string (typing is hidden)  2) loads the demo shop into it
+// 3) saves the values Render needs in server/.env.render (ignored by git)
+import dns from 'node:dns';
+import path from 'node:path';
+import readline from 'node:readline';
+import { Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import mongoose from 'mongoose';
+import { buildMongoUri, hasRealData, loadOrCreateSecrets, writeSecretsFile } from '../src/seed/onlineSetup.js';
+
+const FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.env.render');
+
+function ask(question, { hidden = false } = {}) {
+  process.stdout.write(question);
+  const output = hidden ? new Writable({ write: (_c, _e, cb) => cb() }) : process.stdout;
+  const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
+  return new Promise((resolve, reject) => {
+    let done = false;
+    rl.on('SIGINT', () => rl.close());
+    rl.on('close', () => { if (!done) reject(new Error('Cancelled. Nothing was changed.')); });
+    rl.question('', (answer) => { done = true; rl.close(); if (hidden) console.log('(received)'); resolve(answer); });
+  });
+}
+
+async function connect(uri) {
+  const opts = { serverSelectionTimeoutMS: 15000 };
+  try {
+    await mongoose.connect(uri, opts);
+  } catch (err) {
+    if (!/querySrv|queryTxt/.test(err.message)) throw err;
+    dns.setServers(['1.1.1.1', '8.8.8.8']); // some home routers cannot look up Atlas addresses
+    await mongoose.connect(uri, opts);
+  }
+}
+
+function explain(err) {
+  const msg = String(err?.message ?? err);
+  if (/bad auth|authentication failed/i.test(msg)) return 'Atlas refused the username or password. Reset the password under Database Access and try again.';
+  if (/querySrv|ENOTFOUND|queryTxt/i.test(msg)) return 'Could not find that cluster. Check the connection string and your internet.';
+  if (/whitelist|server selection|ReplicaSetNoPrimary|timed out|Could not connect/i.test(msg)) return 'Could not reach the database. In Atlas open Network Access, add 0.0.0.0/0, wait 1 minute and try again.';
+  return msg.replace(/\/\/[^@\s]*@/g, '//***@'); // never echo a password
+}
+
+try {
+  console.log('\nBlinkOpen online setup. What you paste stays hidden and is only saved on this laptop.\n');
+  const raw = await ask('Paste the Atlas connection string, then press Enter: ', { hidden: true });
+  let result = buildMongoUri(raw);
+  if (result.needsPassword) {
+    result = buildMongoUri(raw, await ask('Paste the database user password, then press Enter: ', { hidden: true }));
+    if (result.needsPassword) throw new Error('No password given.');
+  }
+  console.log('Connecting...');
+  await connect(result.uri);
+
+  if (await hasRealData(mongoose.connection.db)) {
+    const answer = await ask('This database already has orders or customers. Type WIPE to erase them: ');
+    if (answer.trim() !== 'WIPE') throw new Error('Stopped. Nothing was changed.');
+  }
+
+  const secrets = loadOrCreateSecrets(FILE);
+  writeSecretsFile(FILE, result.uri, secrets);
+  Object.assign(process.env, {
+    NODE_ENV: 'development', // only for this script: allows seeding
+    MONGO_URI: result.uri, CLIENT_URL: 'http://localhost:5173',
+    JWT_ACCESS_SECRET: secrets.JWT_ACCESS_SECRET, JWT_REFRESH_SECRET: secrets.JWT_REFRESH_SECRET,
+    SEED_ADMIN_PASSWORD: secrets.ADMIN_PASSWORD,
+  });
+  const { seed } = await import('../src/seed/seed.js');
+  const done = await seed();
+  console.log(`\nDONE: ${done.products} products, ${done.categories} categories, ${done.users} demo accounts are online.`);
+  console.log(`Your private values are in: ${FILE}`);
+  console.log('Now tell Claude "database done". Do not paste that file in the chat.\n');
+} catch (err) {
+  console.error(`\nNOT DONE: ${explain(err)}\n`);
+  process.exitCode = 1;
+} finally {
+  await mongoose.disconnect();
+}

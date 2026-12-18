@@ -12,7 +12,8 @@
     "start": "node src/server.js",
     "seed": "node --env-file=.env src/seed/seed.js",
     "test:security": "vitest run tests/security.test.js",
-    "images": "node src/seed/generateImages.js"
+    "images": "node src/seed/generateImages.js",
+    "setup:online": "node scripts/setup-online.js"
   },
   "keywords": [],
   "author": "",

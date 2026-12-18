@@ -24,7 +24,7 @@
    cd server; npm test; npm audit; cd ..
    cd client; npm test; npm audit; cd ..
    ```
-   (Expect 207 + 64 passing tests and `found 0 vulnerabilities`.)
+   (Expect 212 + 64 passing tests and `found 0 vulnerabilities`.)
 2. Make sure no secret is in git. This must list **only** the two `.env.example` files:
    ```powershell
    git ls-files | Select-String "\.env"
@@ -59,6 +59,12 @@
    - add the database name **before** the `?`: `.../blinkopen?retryWrites=...`
 
    Final result (keep it secret): `mongodb+srv://blinkopen_app:PASSWORD@cluster0.xxxxx.mongodb.net/blinkopen?retryWrites=true&w=majority`
+
+> **Shortcut for Steps 3, 4 and 5.** In your own terminal run `cd server; npm run setup:online`. It asks for the Atlas
+> string (hidden while you paste), loads the demo data, and saves the secrets Render needs in `server/.env.render`
+> (ignored by git, never share it). Then in Render choose **New -> Blueprint**, pick this repo, and copy
+> `MONGO_URI`, `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` from that file. `render.yaml` fills in every other setting.
+> The manual steps below do the same thing by hand.
 
 ## Step 3: Generate your secrets
 
