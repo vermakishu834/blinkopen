@@ -46,7 +46,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 4. Catalog API + delivery check
 - [x] 5. Pricing service + cart API + totals tests
 - [x] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
-- [ ] 7. Order tracking + my orders API
+- [x] 7. Order tracking + my orders API
 - [ ] 8. Admin API (products, stock, secure upload, order status, tests)
 - [ ] 9. Frontend foundation
 - [ ] 10. Frontend shopping (home, categories, search, cart drawer)
@@ -67,3 +67,4 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Money rules live in `config/constants.js` (free delivery >= ₹199, delivery ₹25, handling ₹5, max 10 per item, 30 lines). `services/pricing.js` (`computeTotals`, `priceItems`) is the ONLY place totals are computed; checkout (step 6) must reuse `priceItems`. Cart PUT sets an absolute qty (0 = remove).
 - Checkout (`services/checkout.js`): body is ONLY {addressId, slot}. Flow: validate address (owned + serviceable) -> atomically CLAIM cart (findOneAndDelete) -> priceItems -> per-line atomic decrement (filter stock>=qty AND price unchanged) -> create Order snapshot; on any failure restore stock + cart. Slots in `config/constants.js`. Owned-resource lookups always `{_id, user: req.user.id}` and return 404 (not 403).
 - Order list/detail endpoints exist (step 6); step 7 adds derived live status + countdown.
+- Order status is DERIVED from placedAt/etaAt (`services/orderStatus.js`: placed <15%, packing <50%, out_for_delivery <100%, delivered). `Order.statusLocked` = admin override (step 8 sets status + statusLocked=true). All order responses go through `presentOrder()` (adds `tracking` with steps + secondsRemaining + serverTime; hides statusLocked).

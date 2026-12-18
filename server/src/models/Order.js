@@ -32,6 +32,8 @@ const orderSchema = new mongoose.Schema(
     handlingFee: paise,
     grandTotal: paise,
     status: { type: String, enum: ORDER_STATUSES, default: 'placed' },
+    // true once an admin sets the status by hand; then we stop deriving it from the clock
+    statusLocked: { type: Boolean, default: false },
     paymentStatus: { type: String, enum: ['demo_paid'], default: 'demo_paid' }, // fake, no real payment
     placedAt: { type: Date, default: Date.now },
     etaAt: { type: Date, required: true },
