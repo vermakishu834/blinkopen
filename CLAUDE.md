@@ -43,7 +43,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 1. Backend foundation (Express, helmet/CSP, CORS, limits, sanitize, env validation, error handler, test setup)
 - [x] 2. Models + seed script (80 products, demo user/admin)
 - [x] 3. Auth (signup/login/refresh/logout/me, rate limits, tests)
-- [ ] 4. Catalog API + delivery check
+- [x] 4. Catalog API + delivery check
 - [ ] 5. Pricing service + cart API + totals tests
 - [ ] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
 - [ ] 7. Order tracking + my orders API
@@ -63,3 +63,4 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Tests use mongodb-memory-server; give each test its own `X-Forwarded-For` IP (`freshIp()`) so rate limits don't interfere.
 - Mongoose 9: hooks have no `next` callback. Express 4: async handlers must be wrapped (`wrap` in routes) so errors reach the error handler.
 - Demo logins (seed): user@blinkopen.test / Demo@1234, admin@blinkopen.test / Admin@1234.
+- Catalog is public read-only; search escapes regex chars (`escapeRegex` in catalogController). Fake delivery rule: pincode starting with 9 = not serviceable, else 8 + (digit sum mod 8) minutes. Products API returns paise; UI formats.
