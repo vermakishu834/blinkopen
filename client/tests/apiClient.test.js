@@ -75,3 +75,12 @@ describe('api client', () => {
     await expect(api.get('/x')).rejects.toMatchObject({ status: 0 });
   });
 });
+
+describe('api client timeout', () => {
+  it('gives every request an abort signal so it cannot hang forever', async () => {
+    let signal;
+    globalThis.fetch = vi.fn(async (_url, opts) => { signal = opts.signal; return json(200, {}); });
+    await api.get('/x');
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+});

@@ -49,7 +49,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 7. Order tracking + my orders API
 - [x] 8. Admin API (products, stock, secure upload, order status, tests)
 - [x] 9. Frontend foundation
-- [ ] 10. Frontend shopping (home, categories, search, cart drawer)
+- [x] 10. Frontend shopping (home, categories, search, cart drawer)
 - [ ] 11. Frontend account flow (auth, checkout, tracking, my orders)
 - [ ] 12. Frontend admin panel
 - [ ] 13. Security test suite + SECURITY.md + npm audit
@@ -72,3 +72,4 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Known audit candidates: no global rate limit; no admin action logging; checkout not in a DB transaction; uploaded files orphaned when product deleted.
 - Client: Vite 8 + React 19 + Tailwind 4 (`@theme` palette in `src/index.css`: brand teal + accent coral, system fonts) + react-router-dom 7 + zustand 5. Dev: Vite proxies `/api` and `/uploads` to :5000 so the browser sees ONE origin (SameSite=Strict cookies work); production must do the same with a Vercel rewrite (step 15). All server calls go through `src/api/client.js` (credentials include, one shared auto-refresh on 401, never for /auth/*). Stores: auth (user in memory only), toast, location (pincode in localStorage, non-sensitive), cart (stub until step 10). Route guards in `routes/guards.jsx` are UX only. Money from API is paise -> `formatPrice`. Client tests (`npm test` in /client) enforce no dangerouslySetInnerHTML/innerHTML and no tokens in web storage.
 - Run both: `cd server && npm run dev` and `cd client && npm run dev`, open http://localhost:5173.
+- Step 10 UI: cartStore keeps the SERVER's priced `cart` (UI never computes money) + an optimistic `qty` map for instant steppers; writes go through one ordered queue; only the last response (pending===0) is applied; errors toast + refetch. API client has a 15s timeout (so a hung call can't block the queue). Guests clicking ADD are redirected to /login (`useCartControls`). Login/Signup page (`AuthPage`) was pulled forward into step 10 so the cart can be tried; step 11 = checkout, confirmation, tracking, my orders. Hooks: `useApi`, `usePagedProducts`. Search text is rendered as React text only.

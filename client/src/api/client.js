@@ -22,6 +22,7 @@ const send = (path, { method = 'GET', body, formData } = {}) =>
   fetch(`${BASE}${path}`, {
     method,
     credentials: 'include',
+    signal: AbortSignal.timeout(15000), // never hang forever (a stuck call would block the cart queue)
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
   });

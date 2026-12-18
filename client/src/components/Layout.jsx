@@ -3,6 +3,8 @@ import Header from './Header.jsx';
 import Footer from './Footer.jsx';
 import ToastContainer from './ToastContainer.jsx';
 import LocationModal from './LocationModal.jsx';
+import CartDrawer from './CartDrawer.jsx';
+import CartBar from './CartBar.jsx';
 
 export default function Layout() {
   return (
@@ -13,6 +15,8 @@ export default function Layout() {
       </main>
       <Footer />
       <LocationModal />
+      <CartDrawer />
+      <CartBar />
       <ToastContainer />
     </div>
   );
