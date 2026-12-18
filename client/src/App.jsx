@@ -7,6 +7,10 @@ import Placeholder from './pages/Placeholder.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
+import CheckoutPage from './pages/CheckoutPage.jsx';
+import OrderConfirmationPage from './pages/OrderConfirmationPage.jsx';
+import OrderTrackingPage from './pages/OrderTrackingPage.jsx';
+import MyOrdersPage from './pages/MyOrdersPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import { useAuthStore } from './store/authStore.js';
 import { useCartStore } from './store/cartStore.js';
@@ -30,9 +34,10 @@ export default function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="login" element={<AuthPage mode="login" />} />
         <Route path="signup" element={<AuthPage mode="signup" />} />
-        <Route path="checkout" element={<ProtectedRoute><Placeholder title="Checkout" step={11} /></ProtectedRoute>} />
-        <Route path="orders" element={<ProtectedRoute><Placeholder title="My orders" step={11} /></ProtectedRoute>} />
-        <Route path="orders/:id" element={<ProtectedRoute><Placeholder title="Order tracking" step={11} /></ProtectedRoute>} />
+        <Route path="checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
+        <Route path="orders" element={<ProtectedRoute><MyOrdersPage /></ProtectedRoute>} />
+        <Route path="orders/:id" element={<ProtectedRoute><OrderTrackingPage /></ProtectedRoute>} />
+        <Route path="order-confirmation/:id" element={<ProtectedRoute><OrderConfirmationPage /></ProtectedRoute>} />
         <Route path="admin/*" element={<AdminRoute><Placeholder title="Admin panel" step={12} /></AdminRoute>} />
         <Route path="*" element={<NotFound />} />
       </Route>
