@@ -1,0 +1,52 @@
+// Builds the Express app. It does NOT call listen() so tests can import it.
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import mongoSanitize from 'express-mongo-sanitize';
+import { env } from './config/env.js';
+import { notFound, errorHandler } from './middleware/errorHandler.js';
+import healthRoutes from './routes/health.js';
+
+const app = express();
+
+// Behind Render/Vercel proxies, trust the first proxy so req.ip is the real client
+// (needed for correct per-IP rate limiting later).
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// 1. Security headers. This API only returns JSON, so the CSP is very strict:
+//    nothing may load or embed from our API responses.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+      },
+    },
+  })
+);
+
+// 2. CORS: ONLY our frontend may call the API, and it may send cookies.
+app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
+
+// 3. Body parsing with a small size limit (stops huge-payload abuse).
+app.use(express.json({ limit: '10kb' }));
+app.use(cookieParser());
+
+// 4. NoSQL injection defence: strips keys starting with "$" or containing "."
+//    from body/params/query, e.g. { email: { "$gt": "" } } becomes { email: {} }.
+app.use(mongoSanitize());
+
+// Routes
+app.use('/api/health', healthRoutes);
+
+// 404 + central error handler (must be LAST)
+app.use(notFound);
+app.use(errorHandler);
+
+export default app;

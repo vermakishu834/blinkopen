@@ -40,7 +40,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 
 ## Steps / Progress
 - [x] 0. Setup (git, CLAUDE.md, .gitignore, .env.example, skeleton)
-- [ ] 1. Backend foundation (Express, helmet/CSP, CORS, limits, sanitize, env validation, error handler, test setup)
+- [x] 1. Backend foundation (Express, helmet/CSP, CORS, limits, sanitize, env validation, error handler, test setup)
 - [ ] 2. Models + seed script (80 products, demo user/admin)
 - [ ] 3. Auth (signup/login/refresh/logout/me, rate limits, tests)
 - [ ] 4. Catalog API + delivery check

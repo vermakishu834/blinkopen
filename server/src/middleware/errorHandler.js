@@ -1,0 +1,31 @@
+import { AppError } from '../utils/AppError.js';
+import { isProd } from '../config/env.js';
+
+export const notFound = (_req, _res, next) => next(new AppError(404, 'Route not found'));
+
+// eslint-disable-next-line no-unused-vars
+export const errorHandler = (err, req, res, _next) => {
+  // Known, safe errors
+  if (err.isOperational) {
+    return res.status(err.status).json({ error: err.message, details: err.details });
+  }
+  // Body parser problems: bad JSON / body too large
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body too large' });
+  }
+  // Bad ObjectId in a URL, etc.
+  if (err.name === 'CastError') {
+    return res.status(400).json({ error: 'Invalid ID' });
+  }
+
+  // Anything else is a BUG. Log everything on the server...
+  console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
+  // ...but tell the client as little as possible in production.
+  res.status(500).json({
+    error: 'Something went wrong',
+    ...(isProd ? {} : { debug: err.message, stack: err.stack }),
+  });
+};
