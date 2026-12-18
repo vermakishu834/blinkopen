@@ -7,7 +7,7 @@ import Order from '../models/Order.js';
 import { AppError } from '../utils/AppError.js';
 import { priceItems } from './pricing.js';
 import { checkPincode } from './delivery.js';
-import { SLOTS } from '../config/constants.js';
+import { SLOTS, MAX_OPEN_ORDERS } from '../config/constants.js';
 
 export async function placeOrder(userId, { addressId, slot }) {
   // 1. Cheap checks first (nothing changed yet). The address must belong to THIS user.
@@ -15,6 +15,20 @@ export async function placeOrder(userId, { addressId, slot }) {
   if (!address) throw new AppError(404, 'Address not found');
   const delivery = checkPincode(address.pincode);
   if (!delivery.serviceable) throw new AppError(400, 'Sorry, we do not deliver to this pincode yet');
+
+  // 1b. Not more than a few orders "on the way" at once. (An order is open until it is delivered
+  //     or cancelled. Automatic ones are delivered once their ETA has passed.) This is a soft
+  //     limit: two requests in the same millisecond could both slip through at 4 open orders.
+  const open = await Order.countDocuments({
+    user: userId,
+    $or: [
+      { statusLocked: true, status: { $nin: ['delivered', 'cancelled'] } },
+      { statusLocked: { $ne: true }, status: { $ne: 'cancelled' }, etaAt: { $gt: new Date() } },
+    ],
+  });
+  if (open >= MAX_OPEN_ORDERS) {
+    throw new AppError(429, `You already have ${MAX_OPEN_ORDERS} orders on the way. Please wait for one to arrive.`);
+  }
 
   // 2. CLAIM the cart: delete-and-return in one atomic step. If the user double-clicks or
   //    fires two checkouts at once, only ONE of them gets the items; the other sees an empty cart.

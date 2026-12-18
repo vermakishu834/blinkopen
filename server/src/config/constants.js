@@ -12,3 +12,7 @@ export const SLOTS = {
   evening: { label: 'Today, 6 PM - 8 PM', minutes: 120 },
   tomorrow: { label: 'Tomorrow, 8 AM - 10 AM', minutes: 720 },
 };
+
+// Orders a user may have "on the way" at once. With a FAKE payment, nothing else stops one account
+// from buying the whole shelf, so we cap it (a real payment would be the natural limit).
+export const MAX_OPEN_ORDERS = 5;
