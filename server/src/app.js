@@ -9,6 +9,7 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 import healthRoutes from './routes/health.js';
 import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
+import cartRoutes from './routes/cart.js';
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use(mongoSanitize());
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api', catalogRoutes);
+app.use('/api/cart', cartRoutes);
 
 // 404 + central error handler (must be LAST)
 app.use(notFound);
