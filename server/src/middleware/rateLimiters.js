@@ -10,5 +10,7 @@ const make = (what) =>
     message: { error: `Too many ${what} attempts. Please try again in 15 minutes.` },
   });
 
-export const loginLimiter = make('login');
-export const signupLimiter = make('signup');
+// Give each limiter a real name so the security test can recognise it on a route.
+const named = (fn, name) => Object.defineProperty(fn, 'name', { value: name });
+export const loginLimiter = named(make('login'), 'loginLimiter');
+export const signupLimiter = named(make('signup'), 'signupLimiter');

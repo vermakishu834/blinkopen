@@ -10,7 +10,8 @@
     "test": "vitest run",
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
-    "seed": "node --env-file=.env src/seed/seed.js"
+    "seed": "node --env-file=.env src/seed/seed.js",
+    "test:security": "vitest run tests/security.test.js"
   },
   "keywords": [],
   "author": "",

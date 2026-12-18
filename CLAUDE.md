@@ -52,7 +52,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 10. Frontend shopping (home, categories, search, cart drawer)
 - [x] 11. Frontend account flow (auth, checkout, tracking, my orders)
 - [x] 12. Frontend admin panel
-- [ ] 13. Security test suite + SECURITY.md + npm audit
+- [x] 13. Security test suite + SECURITY.md + npm audit
 - [ ] 14. Final OWASP Top 10 audit
 - [ ] 15. README + deployment guide (Vercel, Render, Atlas)
 
@@ -75,3 +75,4 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Step 10 UI: cartStore keeps the SERVER's priced `cart` (UI never computes money) + an optimistic `qty` map for instant steppers; writes go through one ordered queue; only the last response (pending===0) is applied; errors toast + refetch. API client has a 15s timeout (so a hung call can't block the queue). Guests clicking ADD are redirected to /login (`useCartControls`). Login/Signup page (`AuthPage`) was pulled forward into step 10 so the cart can be tried; step 11 = checkout, confirmation, tracking, my orders. Hooks: `useApi`, `usePagedProducts`. Search text is rendered as React text only.
 - Step 11 UI: Checkout page sends ONLY {addressId, slot}; shows server cart totals via `BillSummary`; fake "Pay (Demo)" with a clear no-real-payment notice (no card/UPI fields exist). Routes: /checkout, /order-confirmation/:id, /orders, /orders/:id (all ProtectedRoute). `useOrder` polls every 5s until delivered/cancelled; `Countdown` counts down from the server's `secondsRemaining` + `fetchedAt`. Address add/delete in checkout (edit UI not built; API supports PUT).
 - Step 12 admin UI: `/admin` (AdminRoute, UX only) -> `AdminLayout` with nested `products` and `orders`. Admin types rupees; `utils/money.js` converts to exact paise (string parsing, no floats). Upload: client pre-checks type/size for UX, server re-checks (magic bytes). Cancelled orders' status select is disabled (server rule: terminal). Deleting a product leaves its uploaded image file on disk (known low issue for the audit).
+- Step 13: `server/tests/security.test.js` (`npm run test:security`) = the 5 required attacks + route-coverage scanner (walks Express stack: every non-public route needs `requireAuth`, every /api/admin route needs requireAuth THEN requireAdmin, login/signup need a `*Limiter`) + token tests + production-mode tests. When adding a route: add it to the PUBLIC list in that test only if it is truly public. Cookie settings live in `config/cookies.js`. `SECURITY.md` documents every protection (attack, where, tested by) + known limitations + pre-deploy checklist. `npm audit` = 0 vulnerabilities (server + client). Mutation-checked: removing requireAdmin makes 13 tests fail.

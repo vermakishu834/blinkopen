@@ -1,9 +1,7 @@
 import bcrypt from 'bcryptjs';
 import RefreshToken from '../models/RefreshToken.js';
-import {
-  signAccessToken, newRefreshToken, hashToken, ACCESS_TTL_S, REFRESH_TTL_MS,
-} from '../utils/tokens.js';
-import { isProd } from '../config/env.js';
+import { signAccessToken, newRefreshToken, hashToken, REFRESH_TTL_MS } from '../utils/tokens.js';
+import { ACCESS_COOKIE, REFRESH_COOKIE, cookieBase } from '../config/cookies.js';
 
 export const BCRYPT_COST = 12;
 export const hashPassword = (plain) => bcrypt.hash(plain, BCRYPT_COST);
@@ -20,10 +18,6 @@ export const verifyPassword = async (plain, hash) => {
   return bcrypt.compare(plain, hash);
 };
 
-const cookieBase = { httpOnly: true, sameSite: 'strict', secure: isProd };
-const ACCESS_COOKIE = { ...cookieBase, path: '/', maxAge: ACCESS_TTL_S * 1000 };
-// The refresh cookie is only ever sent to /api/auth/*, not to every request.
-const REFRESH_COOKIE = { ...cookieBase, path: '/api/auth', maxAge: REFRESH_TTL_MS };
 
 // Creates a new session: DB record for the refresh token + both cookies.
 export async function startSession(res, userId) {
