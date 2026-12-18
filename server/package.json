@@ -9,13 +9,15 @@
   "scripts": {
     "test": "vitest run",
     "dev": "node --watch --env-file=.env src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "seed": "node --env-file=.env src/seed/seed.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -24,6 +26,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "mongoose": "^9.13.6",
+    "sanitize-html": "^2.19.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
