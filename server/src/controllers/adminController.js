@@ -5,6 +5,7 @@ import { AppError } from '../utils/AppError.js';
 import { slugify } from '../utils/slugify.js';
 import { presentOrder, deriveStatus } from '../services/orderStatus.js';
 import { audit } from '../utils/logger.js';
+import { tryRemoveImage } from '../services/uploads.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -39,10 +40,12 @@ export async function createProduct(req, res) {
 export async function updateProduct(req, res) {
   await assertCategoryExists(req.body.category);
   const slug = slugify(`${req.body.name} ${req.body.weight}`);
+  const before = await Product.findById(req.params.id).select('image');
   const product = await Product.findByIdAndUpdate(
     req.params.id, { ...req.body, slug }, { new: true, runValidators: true }
   ).catch(handleDuplicate);
   if (!product) throw new AppError(404, 'Product not found');
+  if (before && before.image !== product.image) await tryRemoveImage(before.image); // old picture replaced
   audit(req, 'product.update', { productId: String(product._id), price: product.price, stock: product.stock });
   res.json({ product });
 }
@@ -59,8 +62,9 @@ export async function updateStock(req, res) {
 export async function deleteProduct(req, res) {
   // Old orders keep their own copy (snapshot) of name/price, so deleting is safe.
   // Carts that still hold it will show the line as "unavailable".
-  const result = await Product.deleteOne({ _id: req.params.id });
-  if (result.deletedCount === 0) throw new AppError(404, 'Product not found');
+  const deleted = await Product.findOneAndDelete({ _id: req.params.id });
+  if (!deleted) throw new AppError(404, 'Product not found');
+  await tryRemoveImage(deleted.image); // don't leave the picture behind
   audit(req, 'product.delete', { productId: req.params.id });
   res.json({ ok: true });
 }
