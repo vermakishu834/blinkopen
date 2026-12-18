@@ -1,18 +1,45 @@
 // Loads and VALIDATES environment variables once, at startup.
-// If a secret is missing or too short the app refuses to start ("fail fast"),
+// If something is missing or unsafe the app refuses to start ("fail fast"),
 // instead of running insecurely.
 import 'dotenv/config';
 import { z } from 'zod';
 
-const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(5000),
-  MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
-  CLIENT_URL: z.string().url(),
-  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
-  UPLOAD_DIR: z.string().default('uploads'), // relative to the server folder, or absolute
-});
+// Values that look like copy-pasted placeholders (e.g. from .env.example).
+const PLACEHOLDER = /dummy|change-?me|example|secret123|password|your-?secret/i;
+
+const schema = z
+  .object({
+    // FAIL SAFE: if NODE_ENV is forgotten on the server, we behave like production
+    // (no stack traces, Secure cookies). Local development sets "development" in .env.
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
+    PORT: z.coerce.number().int().positive().default(5000),
+    MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
+    CLIENT_URL: z.string().url(),
+    JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    UPLOAD_DIR: z.string().default('uploads'), // relative to the server folder, or absolute
+    // How many reverse proxies sit in front of this server (so req.ip is the REAL client).
+    // Render alone = 1. Vercel rewrite -> Render = 2. See SECURITY.md.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+    // Max API requests per IP per 15 minutes (a general flood guard).
+    RATE_LIMIT_GLOBAL: z.coerce.number().int().min(10).max(1_000_000).default(300),
+  })
+  .superRefine((v, ctx) => {
+    const bad = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message });
+
+    if (v.JWT_ACCESS_SECRET === v.JWT_REFRESH_SECRET) {
+      bad('JWT_REFRESH_SECRET', 'must be different from JWT_ACCESS_SECRET');
+    }
+    if (v.NODE_ENV === 'production') {
+      for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
+        if (v[key].length < 48) bad(key, 'must be at least 48 characters in production');
+        if (PLACEHOLDER.test(v[key])) bad(key, 'looks like a placeholder. Generate a random secret');
+      }
+      const url = new URL(v.CLIENT_URL);
+      const local = ['localhost', '127.0.0.1'].includes(url.hostname);
+      if (url.protocol !== 'https:' && !local) bad('CLIENT_URL', 'must use https:// in production');
+    }
+  });
 
 const parsed = schema.safeParse(process.env);
 

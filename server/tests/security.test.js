@@ -201,6 +201,8 @@ describe('production-mode behaviour', () => {
   async function loadInProduction(path) {
     vi.resetModules();
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('JWT_ACCESS_SECRET', 'a'.repeat(60));
+    vi.stubEnv('JWT_REFRESH_SECRET', 'b'.repeat(60));
     const mod = await import(path);
     vi.unstubAllEnvs();
     return mod;
