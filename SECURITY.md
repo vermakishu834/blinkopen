@@ -8,7 +8,7 @@ This is a **demo portfolio project** (no real payments, no real customers), but 
 - **Tested by**: the test that proves it.
 
 > **Run all security checks:** `cd server && npm run test:security` (the 5 attacks from the brief + route coverage + token + production-mode checks).
-> **Run everything:** `npm test` in `server/` (146 tests) and in `client/` (46 tests).
+> **Run everything:** `npm test` in `server/` (197 tests) and in `client/` (57 tests).
 > **Dependency check:** `npm audit` in both folders (0 vulnerabilities at the time of writing).
 
 A one-line idea behind everything: **the browser is controlled by the user, so the server never trusts it.**
@@ -19,14 +19,15 @@ A one-line idea behind everything: **the browser is controlled by the user, so t
 
 | # | Protection | The attack it stops (simple words) | Where | Tested by |
 |---|---|---|---|---|
-| 1.1 | **Passwords hashed with bcrypt, cost 12**, min 8 chars (max 72) | If the database leaks, attackers would read everyone's passwords. A hash can't be reversed, and cost 12 makes each guess slow (about a quarter of a second), so cracking millions of guesses is impractical. Max 72 because bcrypt ignores the rest, and it stops giant-password slowdowns. | `services/authService.js`, `validators/auth.js` | `auth.test.js` ("hashes the password with bcrypt cost 12", "rejects passwords shorter than 8") |
+| 1.1 | **Passwords hashed with bcrypt, cost 12**, min 8 chars (max 72) | If the database leaks, attackers would read everyone's passwords. A hash can't be reversed, and cost 12 makes each guess slow (about a quarter of a second), so cracking millions of guesses is impractical. The limit is 72 **bytes** (not characters; emoji and accented letters count 2-4), because bcrypt silently ignores the rest. It also stops giant-password slowdowns. | `services/authService.js`, `validators/auth.js` | `auth.test.js` ("hashes the password with bcrypt cost 12", "rejects passwords shorter than 8"), `hardening.test.js` (72-byte limit) |
 | 1.2 | **Tokens in httpOnly, SameSite=Strict, Secure cookies, never localStorage** | **XSS token theft**: if an attacker ever runs a script on the page, they can read localStorage and steal your login. JavaScript cannot read an httpOnly cookie at all. SameSite=Strict stops other websites from making your browser send the cookie (**CSRF**). Secure means HTTPS-only in production. | `config/cookies.js`; client never touches tokens | `auth.test.js` (cookie flags), `security.test.js` ("production-mode: Secure flag"), client `security.test.js` (no tokens in web storage) |
 | 1.3 | **Short access token (15 min) + refresh token (7 days)** | A stolen access token is useful for at most 15 minutes. The long-lived refresh token is sent only to `/api/auth/*`, stored hashed (HMAC) in the DB, and can be revoked. | `utils/tokens.js`, `controllers/authController.js` | `auth.test.js` ("stores only a hash of the refresh token") |
 | 1.4 | **Refresh-token rotation + reuse detection** | If an attacker steals a refresh token and uses it, the real user's next refresh would fail or vice versa. Each token works **once**; replaying an old one means theft, so **all** that user's sessions are revoked. | `authController.refresh` | `auth.test.js` ("rotates refresh tokens; reusing an old one revokes every session") |
 | 1.5 | **Real logout** | With a plain JWT you cannot log out: the token is valid until it expires. Our logout revokes the refresh token in the database, so a copied cookie is useless. | `authController.logout` | `auth.test.js` ("logout invalidates the refresh token server-side") |
-| 1.6 | **Rate limit: 5 attempts / 15 min / IP** on login and signup | **Brute force**: a script tries thousands of passwords. After 5 tries the IP gets `429`, even with the correct password. | `middleware/rateLimiters.js` | `security.test.js` (REQUIRED 5), `auth.test.js` |
+| 1.6 | **Rate limits**: login/signup 5 per 15 min per IP; **failed** logins 10 per 15 min per email (across all IPs); refresh/logout 30 per IP; whole API 600 per IP | **Brute force**: a script tries thousands of passwords. After 5 tries the IP gets `429`, even with the correct password. The per-email limit stops a botnet that spreads guesses over many IPs. The global limit stops request floods. *(Trade-off: someone can deliberately fail 10 logins to block one account for 15 minutes. That annoys but doesn't expose anything.)* | `middleware/rateLimiters.js` | `security.test.js` (REQUIRED 5 + route scan), `auth.test.js`, `proxyAndLimits.test.js` |
 | 1.7 | **Same error for wrong email and wrong password** (and same *timing*) | **Account discovery**: attackers type emails to learn which have accounts. We always say "Invalid email or password", and still run a dummy bcrypt check for unknown emails so the response time doesn't give it away. | `authController.login`, `authService.verifyPassword` | `auth.test.js` ("IDENTICAL error for wrong email and wrong password") |
 | 1.8 | **JWT algorithm pinned to HS256, signature + expiry checked** | **Forged tokens**: the classic trick is a token that says `alg: none` (no signature) or one signed with the attacker's own key. | `utils/tokens.js` | `auth.test.js` (forged token), `security.test.js` (expired, wrong secret, unknown user, refresh-as-access) |
+| 1.10 | **Refresh race is not mistaken for theft** | Two browser tabs refreshing at the same instant would look like a stolen token and log the user out everywhere. A token rotated less than 10 seconds ago gets "ok" with **no new cookies** (the browser already has them), so an attacker replaying it gains nothing. Later reuse is still treated as theft. | `authController.refresh` | `auth.test.js` ("two tabs ... race", "after the grace window") |
 | 1.9 | **Role read from the DB on every request, not stored in the token** | If an admin is demoted, an old token that still says "admin" would keep working. Ours loses access immediately. | `middleware/auth.js` | `admin.test.js` ("a demoted admin loses access immediately") |
 
 ## 2. Authorization (what you are allowed to do)
@@ -51,6 +52,7 @@ A one-line idea behind everything: **the browser is controlled by the user, so t
 | 3.5 | **Cart claimed atomically** (delete-and-return) | **Double-click / replay**: pressing Pay 3 times quickly would create 3 orders. | `services/checkout.js` | `checkout.test.js` ("DOUBLE-CLICK ... makes one order") |
 | 3.6 | **Rollback on failure** | An order fails halfway; stock for the first items is gone but no order exists. We put the stock and cart back. | `services/checkout.js` | `checkout.test.js` ("rolls back everything if one item sold out") |
 | 3.7 | **Order = snapshot** of names and prices | Editing a product's price later must not rewrite history. | `models/Order.js` | `checkout.test.js` ("old orders keep their price") |
+| 3.9 | **Max 5 open orders per user** | The demo payment is fake, so one account could "buy" the whole shelf and make the shop look sold out. | `services/checkout.js` | `openOrders.test.js` |
 | 3.8 | **Money as integers (paise)** | Float rounding errors (`19.99 * 100 = 1998.9999`) silently changing totals. | `models/Product.js`, client `utils/money.js` | `pricing.test.js`, `models.test.js`, client `money.test.js` |
 
 ## 4. Input validation and injection
@@ -77,6 +79,12 @@ A one-line idea behind everything: **the browser is controlled by the user, so t
 | 5.7 | **Generic error messages** (no Mongoose/ObjectId text) | Learning how the database is built from error messages. | `errorHandler.js` | `security.test.js` ("information disclosure") |
 | 5.8 | **Seed script refuses to run in production** | Demo accounts with public passwords on a live site. | `seed/seed.js` | manual (exits with an error when `NODE_ENV=production`) |
 | 5.9 | **HTTPS in deployment** | Passwords/cookies read on public Wi-Fi. Vercel and Render give HTTPS by default; cookies are `Secure` in production and helmet sends HSTS. | Step 15 guide | production-mode cookie test |
+| 5.10 | **`Cache-Control: no-store` on every API response** | On a shared computer the Back button (or a proxy) could show the previous person's orders after logout. | `app.js` | `hardening.test.js` |
+| 5.11 | **Fail-safe configuration**: unset `NODE_ENV` means *production*; in production the app refuses placeholder/short/identical JWT secrets and a non-https `CLIENT_URL` | Forgetting one variable would otherwise leak stack traces and drop the cookie `Secure` flag; copying `.env.example` would give attackers publicly known signing keys. | `config/env.js` | `env.test.js` (starts a real child process) |
+| 5.12 | **`TRUST_PROXY` hop count** | Behind Vercel -> Render the server would see Vercel's IP for every user, so one attacker's 5 failed logins would lock out **everyone**. Set it to the real number of proxies (2 for Vercel + Render). | `app.js`, `config/env.js` | `proxyAndLimits.test.js` |
+| 5.13 | **Security log + admin audit trail** (one JSON line per event) | Without logs, a brute-force attack, a 403 probe, token theft or an abused admin account leave no trace. Passwords, tokens, cookies and hashes are stripped automatically; emails appear only as a short fingerprint; newlines can't forge fake log lines. | `utils/logger.js` | `logging.test.js` |
+| 5.14 | **Uploaded images are deleted** when a product is deleted or its picture replaced (only our own UUID-named files, never shared ones) | Orphan files slowly fill the disk. | `services/uploads.js` | `uploadsCleanup.test.js` |
+| 5.15 | **Client refuses `../` in API paths and validates order ids** | **Client-side path traversal**: a crafted link `/orders/..%2F..%2Fadmin` would make the victim's browser call a different endpoint with their cookies. | client `api/client.js`, `hooks/useOrder.js` | client `pathSafety.test.js` |
 
 ## 6. Dependencies
 
@@ -89,23 +97,47 @@ A one-line idea behind everything: **the browser is controlled by the user, so t
 
 To prove the tests are not "decoration", the admin guard in `routes/admin.js` was temporarily changed from `requireAuth, requireAdmin` to just `requireAuth`. **13 tests failed immediately.** After restoring it, all pass. Try the same experiment yourself.
 
+## Step 14: security audit (OWASP Top 10) and what happened to each finding
+
+A full review of the code (as an outside reviewer) found **0 Critical, 1 High, 5 Medium, 9 Low**. Each fix has its own commit and regression test.
+
+| ID | Finding | OWASP | Status |
+|---|---|---|---|
+| H-1 | Rate limiter would see Vercel's IP instead of the user's (shared bucket, everyone locked out together) | A07/A04 | **Fixed**: `TRUST_PROXY` setting + per-email failed-login limit |
+| M-1 | `NODE_ENV` defaulted to development (stack traces, no Secure cookies if forgotten) | A05 | **Fixed**: defaults to production |
+| M-2 | Placeholder / identical / short secrets were accepted | A02/A05 | **Fixed**: rejected in production |
+| M-3 | No global rate limit; refresh unthrottled | A04/A05 | **Fixed**: 600/15 min per IP globally, 30 on refresh/logout |
+| M-4 | No security logging or admin audit trail | A09 | **Fixed**: `utils/logger.js` |
+| M-5 | React site has no CSP / security headers | A05 | **Open until Step 15** (`vercel.json`) |
+| L-1 | Client-side path traversal via order id | A01 | **Fixed** |
+| L-2 | Private API responses were cacheable | A02 | **Fixed**: `no-store` |
+| L-3 | bcrypt 72-**byte** truncation not enforced | A02 | **Fixed**: byte-length check |
+| L-4 | Refresh race between tabs logged the user out everywhere | A07 | **Fixed**: 10 s grace, no cookies issued |
+| L-5 | Signup says "Email is already registered" (account discovery) | A07 | **Accepted**: fixing it needs email verification; rate limits slow abuse |
+| L-6 | Checkout is not one database transaction (a crash at the wrong instant could lose stock) | A04 | **Accepted**: needs a MongoDB replica set (Atlas has one, local dev doesn't) |
+| L-7 | Fake payment lets one account buy all stock | A04 | **Fixed**: max 5 open orders per user (soft limit) |
+| L-8 | Deleted products left image files behind | A05 | **Fixed** |
+| L-9 | Logout doesn't kill the current 15-minute access token | A07 | **Accepted**: normal trade-off of short-lived tokens |
+
 ## Known limitations (honest list)
 
-These are deliberate trade-offs for a demo. The final OWASP audit (Step 14) will review them again.
+Deliberate trade-offs for a demo:
 
-- **No CSRF token.** We rely on `SameSite=Strict` + CORS. That is strong in modern browsers, but if the frontend and API ever lived on different subdomains with looser cookie settings, add CSRF tokens.
-- **Rate limiting is per IP**, only on login and signup. There is no global API limit and no per-account lockout (a distributed attacker could still try slowly).
-- **Signup says "Email is already registered"**, which lets someone check whether an email has an account. Fixing it properly needs email verification (out of scope).
-- **No email verification or password reset.**
-- **Checkout is not wrapped in a database transaction.** If the server crashes at the exact wrong moment, stock could be lost (rollback runs on errors, not on power cuts).
-- **No audit log of admin actions.**
-- **Uploaded images** are stored on the server's disk (wiped on free Render deploys, so the deployment guide uses another store), are not re-encoded, and are left behind when a product is deleted.
-- **Frontend security headers/CSP** (for the React site itself) are added at deployment time in `vercel.json` (Step 15). In development the Vite server has none.
+- **No CSRF token.** We rely on `SameSite=Strict` + CORS. Strong in modern browsers, but if the frontend and API ever lived on different subdomains with looser cookie settings, add CSRF tokens.
+- **Signup reveals registered emails** (L-5), and there is **no email verification or password reset**.
+- **Checkout is not in a database transaction** (L-6).
+- **Logout leaves the current access token valid for up to 15 minutes** (L-9).
+- **Per-email login lock can be abused** to block one account for 15 minutes (a nuisance, not a breach).
+- **Open-order cap is a soft limit** (two requests in the same millisecond can slip one extra order through).
+- **Uploaded images** are stored on the server's disk (wiped on free Render deploys, so the deployment guide uses another store) and are not re-encoded. Files uploaded but never attached to a product are not cleaned up.
+- **Frontend security headers/CSP** are added at deployment (Step 15, `vercel.json`).
+- **Logs go to stdout only** (no alerting). Someone has to read them.
 - The demo accounts (`user@blinkopen.test`, `admin@blinkopen.test`) have **published passwords**. Never seed them anywhere real.
 
 ## Pre-deployment checklist
 
-- [ ] `NODE_ENV=production`, strong random `JWT_*` secrets (48+ random bytes), real `MONGO_URI`, `CLIENT_URL` = your site's exact URL
+- [ ] `NODE_ENV=production`, two **different** random `JWT_*` secrets (48+ random bytes each), real `MONGO_URI`, `CLIENT_URL` = your site's exact https URL (the app refuses to start otherwise)
+- [ ] `TRUST_PROXY=2` on Render when the site is served through a Vercel `/api` rewrite (1 if Render is called directly). **Verify** after deploying: failed logins from your phone and your laptop must count separately
 - [ ] `.env` is not in git (`git ls-files | grep .env` shows only `.env.example`)
 - [ ] `npm audit` clean in both folders
 - [ ] `npm test` passes in both folders
