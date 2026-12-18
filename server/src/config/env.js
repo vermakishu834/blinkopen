@@ -14,7 +14,8 @@ const schema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
     PORT: z.coerce.number().int().positive().default(5000),
     MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
-    CLIENT_URL: z.string().url(),
+    // CORS compares origins EXACTLY, so "https://x.app/" would never match "https://x.app".
+    CLIENT_URL: z.string().url().transform((u) => u.replace(/\/+$/, '')),
     JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
     JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
     UPLOAD_DIR: z.string().default('uploads'), // relative to the server folder, or absolute

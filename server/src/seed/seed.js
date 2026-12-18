@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { slugify } from '../utils/slugify.js';
 import { categories, productsByCategory } from './data.js';
+import { resolveAdminPassword } from './safety.js';
 import User from '../models/User.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
@@ -20,11 +21,13 @@ if (env.NODE_ENV === 'production' && process.env.ALLOW_SEED !== 'true') {
 }
 
 export const DEMO_USER = { name: 'Demo User', email: 'user@blinkopen.test', password: 'Demo@1234', role: 'user' };
-export const DEMO_ADMIN = { name: 'Demo Admin', email: 'admin@blinkopen.test', password: 'Admin@1234', role: 'admin' };
+export const DEMO_ADMIN = { name: 'Demo Admin', email: 'admin@blinkopen.test', password: 'Admin@1234', role: 'admin' }; // local/dev password
 
 const toPaise = (rupees) => Math.round(rupees * 100);
 
 export async function seed() {
+  // Local DB: the public demo password. Anything else needs a private SEED_ADMIN_PASSWORD.
+  const admin = resolveAdminPassword({ mongoUri: env.MONGO_URI, envPassword: process.env.SEED_ADMIN_PASSWORD });
   await Promise.all(
     [User, Category, Product, Address, Cart, Order, RefreshToken].map((m) => m.deleteMany({}))
   );
@@ -55,7 +58,7 @@ export async function seed() {
 
   const users = await User.insertMany(
     await Promise.all(
-      [DEMO_USER, DEMO_ADMIN].map(async ({ password, ...u }) => ({
+      [DEMO_USER, { ...DEMO_ADMIN, password: admin.password }].map(async ({ password, ...u }) => ({
         ...u,
         passwordHash: await bcrypt.hash(password, 12),
       }))
@@ -72,10 +75,17 @@ export async function seed() {
 // Only auto-run when executed directly (so tests can import `seed`).
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` ||
     process.argv[1]?.endsWith('seed.js')) {
+  // Check BEFORE connecting: a remote database must never get the public admin password.
+  try {
+    resolveAdminPassword({ mongoUri: env.MONGO_URI, envPassword: process.env.SEED_ADMIN_PASSWORD });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
   await mongoose.connect(env.MONGO_URI);
   const result = await seed();
   console.log('Seeded:', result);
   console.log(`Demo user : ${DEMO_USER.email} / ${DEMO_USER.password}`);
-  console.log(`Demo admin: ${DEMO_ADMIN.email} / ${DEMO_ADMIN.password}`);
+  console.log(`Demo admin: ${DEMO_ADMIN.email} / ${process.env.SEED_ADMIN_PASSWORD ? '(the SEED_ADMIN_PASSWORD you set)' : DEMO_ADMIN.password}`);
   await mongoose.disconnect();
 }
