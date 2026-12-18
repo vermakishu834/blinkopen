@@ -1,4 +1,5 @@
 import { rateLimit } from 'express-rate-limit';
+import { logSecurity } from '../utils/logger.js';
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
 
@@ -12,6 +13,11 @@ export function makeLimiter({ name, limit, windowMs = FIFTEEN_MIN, message, keyG
     skipSuccessfulRequests,
     ...(keyGenerator && { keyGenerator }),
     message: { error: message },
+    // Record every blocked request (an attack in progress shows up as a burst of these).
+    handler: (req, res, _next, options) => {
+      logSecurity('ratelimit.exceeded', { limiter: name, ip: req.ip, method: req.method, path: req.originalUrl.split('?')[0] });
+      res.status(options.statusCode).json({ error: message });
+    },
   });
   return Object.defineProperty(limiter, 'name', { value: name });
 }

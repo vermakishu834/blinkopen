@@ -1,5 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 import { isProd } from '../config/env.js';
+import { logSecurity } from '../utils/logger.js';
 
 export const notFound = (_req, _res, next) => next(new AppError(404, 'Route not found'));
 
@@ -7,6 +8,9 @@ export const notFound = (_req, _res, next) => next(new AppError(404, 'Route not 
 export const errorHandler = (err, req, res, _next) => {
   // Known, safe errors
   if (err.isOperational) {
+    if (err.status === 403) {
+      logSecurity('access.forbidden', { userId: req.user ? String(req.user.id) : undefined, ip: req.ip, method: req.method, path: req.originalUrl.split('?')[0] });
+    }
     return res.status(err.status).json({ error: err.message, details: err.details });
   }
   // Body parser problems: bad JSON / body too large

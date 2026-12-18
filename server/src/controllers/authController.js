@@ -2,6 +2,7 @@ import User from '../models/User.js';
 import RefreshToken from '../models/RefreshToken.js';
 import { AppError } from '../utils/AppError.js';
 import { hashToken } from '../utils/tokens.js';
+import { logSecurity, emailId } from '../utils/logger.js';
 import {
   hashPassword, verifyPassword, startSession, clearSessionCookies,
 } from '../services/authService.js';
@@ -21,6 +22,7 @@ export async function signup(req, res) {
     throw err;
   }
   await startSession(res, user._id);
+  logSecurity('auth.signup', { userId: String(user._id), ip: req.ip });
   res.status(201).json({ user });
 }
 
@@ -28,8 +30,12 @@ export async function login(req, res) {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select('+passwordHash');
   const ok = await verifyPassword(password, user?.passwordHash);
-  if (!user || !ok) throw new AppError(401, BAD_LOGIN);
+  if (!user || !ok) {
+    logSecurity('auth.login.failure', { emailId: emailId(email), ip: req.ip });
+    throw new AppError(401, BAD_LOGIN);
+  }
   await startSession(res, user._id);
+  logSecurity('auth.login.success', { userId: String(user._id), ip: req.ip });
   res.json({ user });
 }
 
@@ -45,6 +51,7 @@ export async function refresh(req, res) {
   }
   if (record.revokedAt) {
     // An already-used token came back: it was probably stolen. Kill ALL this user's sessions.
+    logSecurity('auth.refresh.reuse_detected', { userId: String(record.user), ip: req.ip });
     await RefreshToken.updateMany(
       { user: record.user, revokedAt: null },
       { revokedAt: new Date() }

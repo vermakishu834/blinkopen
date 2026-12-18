@@ -4,6 +4,7 @@ import Order from '../models/Order.js';
 import { AppError } from '../utils/AppError.js';
 import { slugify } from '../utils/slugify.js';
 import { presentOrder, deriveStatus } from '../services/orderStatus.js';
+import { audit } from '../utils/logger.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -31,6 +32,7 @@ export async function createProduct(req, res) {
   await assertCategoryExists(req.body.category);
   const slug = slugify(`${req.body.name} ${req.body.weight}`);
   const product = await Product.create({ ...req.body, slug }).catch(handleDuplicate);
+  audit(req, 'product.create', { productId: String(product._id), name: product.name });
   res.status(201).json({ product });
 }
 
@@ -41,6 +43,7 @@ export async function updateProduct(req, res) {
     req.params.id, { ...req.body, slug }, { new: true, runValidators: true }
   ).catch(handleDuplicate);
   if (!product) throw new AppError(404, 'Product not found');
+  audit(req, 'product.update', { productId: String(product._id), price: product.price, stock: product.stock });
   res.json({ product });
 }
 
@@ -49,6 +52,7 @@ export async function updateStock(req, res) {
     req.params.id, { stock: req.body.stock }, { new: true, runValidators: true }
   );
   if (!product) throw new AppError(404, 'Product not found');
+  audit(req, 'product.stock', { productId: String(product._id), stock: product.stock });
   res.json({ product });
 }
 
@@ -57,6 +61,7 @@ export async function deleteProduct(req, res) {
   // Carts that still hold it will show the line as "unavailable".
   const result = await Product.deleteOne({ _id: req.params.id });
   if (result.deletedCount === 0) throw new AppError(404, 'Product not found');
+  audit(req, 'product.delete', { productId: req.params.id });
   res.json({ ok: true });
 }
 
@@ -89,6 +94,7 @@ export async function setOrderStatus(req, res) {
     await Promise.all(
       claimed.items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.qty } }))
     );
+    audit(req, 'order.status', { orderId: String(claimed._id), status: 'cancelled' });
     return res.json({ order: presentOrder(claimed) });
   }
 
@@ -99,5 +105,6 @@ export async function setOrderStatus(req, res) {
     { new: true }
   );
   if (!updated) throw new AppError(409, 'A cancelled order cannot be changed');
+  audit(req, 'order.status', { orderId: String(updated._id), status });
   res.json({ order: presentOrder(updated) });
 }

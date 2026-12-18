@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { UPLOAD_PATH } from '../config/paths.js';
 import { AppError } from '../utils/AppError.js';
+import { audit } from '../utils/logger.js';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const ALLOWED = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -29,5 +30,6 @@ export async function saveVerifiedImage(req, res) {
   const filename = `${crypto.randomUUID()}.${ext}`; // our name, never the user's
   await fs.mkdir(UPLOAD_PATH, { recursive: true });
   await fs.writeFile(path.join(UPLOAD_PATH, filename), req.file.buffer);
+  audit(req, 'upload', { file: filename, bytes: req.file.size });
   res.status(201).json({ url: `/uploads/${filename}` });
 }
