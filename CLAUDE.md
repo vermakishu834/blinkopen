@@ -48,7 +48,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
 - [x] 7. Order tracking + my orders API
 - [x] 8. Admin API (products, stock, secure upload, order status, tests)
-- [ ] 9. Frontend foundation
+- [x] 9. Frontend foundation
 - [ ] 10. Frontend shopping (home, categories, search, cart drawer)
 - [ ] 11. Frontend account flow (auth, checkout, tracking, my orders)
 - [ ] 12. Frontend admin panel
@@ -70,3 +70,5 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Order status is DERIVED from placedAt/etaAt (`services/orderStatus.js`: placed <15%, packing <50%, out_for_delivery <100%, delivered). `Order.statusLocked` = admin override (step 8 sets status + statusLocked=true). All order responses go through `presentOrder()` (adds `tracking` with steps + secondsRemaining + serverTime; hides statusLocked).
 - Admin API (`routes/admin.js`): `router.use(requireAuth, requireAdmin)` guards everything; money in PAISE (frontend admin form converts ₹->paise). Product image must be `/uploads/<name>` or `/placeholders/<name>` (zod regex). Uploads: multer memory (2MB) + `file-type` magic-byte check (jpg/png/webp only) + random filename into `UPLOAD_DIR` (env, default `uploads`); served at `/uploads`. Admin text is sanitized in zod (`text()` helper) BEFORE slug creation. Cancelling an order restocks exactly once (atomic claim); cancelled is terminal; manual status sets `statusLocked`. Mongoose ValidationError -> 400.
 - Known audit candidates: no global rate limit; no admin action logging; checkout not in a DB transaction; uploaded files orphaned when product deleted.
+- Client: Vite 8 + React 19 + Tailwind 4 (`@theme` palette in `src/index.css`: brand teal + accent coral, system fonts) + react-router-dom 7 + zustand 5. Dev: Vite proxies `/api` and `/uploads` to :5000 so the browser sees ONE origin (SameSite=Strict cookies work); production must do the same with a Vercel rewrite (step 15). All server calls go through `src/api/client.js` (credentials include, one shared auto-refresh on 401, never for /auth/*). Stores: auth (user in memory only), toast, location (pincode in localStorage, non-sensitive), cart (stub until step 10). Route guards in `routes/guards.jsx` are UX only. Money from API is paise -> `formatPrice`. Client tests (`npm test` in /client) enforce no dangerouslySetInnerHTML/innerHTML and no tokens in web storage.
+- Run both: `cd server && npm run dev` and `cd client && npm run dev`, open http://localhost:5173.
