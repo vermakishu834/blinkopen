@@ -7,7 +7,7 @@
 
 | | |
 |---|---|
-| **Live demo** | _add your Vercel link here after deploying (see [DEPLOYMENT.md](DEPLOYMENT.md))_ |
+| **Live demo** | **https://blinkopen.vercel.app** _(website is live; the API and database are being connected, so products do not load yet)_ |
 | **API health check** | _add your Render link here_ `/api/health` |
 | **Demo login** | `user@blinkopen.test` / `Demo@1234` (a normal customer; the admin login is private, ask me for it) |
 
