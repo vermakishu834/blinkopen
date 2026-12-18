@@ -1,16 +1,34 @@
 import { rateLimit } from 'express-rate-limit';
 
-// 5 attempts per 15 minutes per IP. Separate counters for login and signup.
-const make = (what) =>
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 5,
+const FIFTEEN_MIN = 15 * 60 * 1000;
+
+// Builds a limiter with a real function name (so tests can see which routes use it).
+export function makeLimiter({ name, limit, windowMs = FIFTEEN_MIN, message, keyGenerator, skipSuccessfulRequests = false }) {
+  const limiter = rateLimit({
+    windowMs,
+    limit,
     standardHeaders: 'draft-7', // sends RateLimit-* headers
     legacyHeaders: false,
-    message: { error: `Too many ${what} attempts. Please try again in 15 minutes.` },
+    skipSuccessfulRequests,
+    ...(keyGenerator && { keyGenerator }),
+    message: { error: message },
   });
+  return Object.defineProperty(limiter, 'name', { value: name });
+}
 
-// Give each limiter a real name so the security test can recognise it on a route.
-const named = (fn, name) => Object.defineProperty(fn, 'name', { value: name });
-export const loginLimiter = named(make('login'), 'loginLimiter');
-export const signupLimiter = named(make('signup'), 'signupLimiter');
+const tooMany = (what) => `Too many ${what} attempts. Please try again in 15 minutes.`;
+
+// 5 attempts per 15 minutes per IP. Separate counters for login and signup.
+export const loginLimiter = makeLimiter({ name: 'loginLimiter', limit: 5, message: tooMany('login') });
+export const signupLimiter = makeLimiter({ name: 'signupLimiter', limit: 5, message: tooMany('signup') });
+
+// ALSO limit FAILED logins per email (across all IPs): stops an attacker who spreads a
+// brute-force over many IPs. Only failures count, so the owner's own logins never use it up.
+// Runs AFTER zod, so the email is already a clean, lower-cased string.
+export const loginEmailLimiter = makeLimiter({
+  name: 'loginEmailLimiter',
+  limit: 10,
+  message: tooMany('login'),
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `email:${req.body.email}`,
+});

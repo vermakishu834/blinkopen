@@ -17,9 +17,9 @@ import adminRoutes from './routes/admin.js';
 
 const app = express();
 
-// Behind Render/Vercel proxies, trust the first proxy so req.ip is the real client
-// (needed for correct per-IP rate limiting later).
-app.set('trust proxy', 1);
+// How many proxies are in front of us (TRUST_PROXY). Too LOW and every user looks like the
+// proxy's IP (shared rate-limit bucket); too HIGH and attackers can fake X-Forwarded-For.
+app.set('trust proxy', env.TRUST_PROXY);
 app.disable('x-powered-by');
 
 // 1. Security headers. This API only returns JSON, so the CSP is very strict:
