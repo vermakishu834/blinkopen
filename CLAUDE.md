@@ -45,7 +45,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 3. Auth (signup/login/refresh/logout/me, rate limits, tests)
 - [x] 4. Catalog API + delivery check
 - [x] 5. Pricing service + cart API + totals tests
-- [ ] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
+- [x] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
 - [ ] 7. Order tracking + my orders API
 - [ ] 8. Admin API (products, stock, secure upload, order status, tests)
 - [ ] 9. Frontend foundation
@@ -65,3 +65,5 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Demo logins (seed): user@blinkopen.test / Demo@1234, admin@blinkopen.test / Admin@1234.
 - Catalog is public read-only; search escapes regex chars (`escapeRegex` in catalogController). Fake delivery rule: pincode starting with 9 = not serviceable, else 8 + (digit sum mod 8) minutes. Products API returns paise; UI formats.
 - Money rules live in `config/constants.js` (free delivery >= ₹199, delivery ₹25, handling ₹5, max 10 per item, 30 lines). `services/pricing.js` (`computeTotals`, `priceItems`) is the ONLY place totals are computed; checkout (step 6) must reuse `priceItems`. Cart PUT sets an absolute qty (0 = remove).
+- Checkout (`services/checkout.js`): body is ONLY {addressId, slot}. Flow: validate address (owned + serviceable) -> atomically CLAIM cart (findOneAndDelete) -> priceItems -> per-line atomic decrement (filter stock>=qty AND price unchanged) -> create Order snapshot; on any failure restore stock + cart. Slots in `config/constants.js`. Owned-resource lookups always `{_id, user: req.user.id}` and return 404 (not 403).
+- Order list/detail endpoints exist (step 6); step 7 adds derived live status + countdown.

@@ -10,6 +10,8 @@ import healthRoutes from './routes/health.js';
 import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import cartRoutes from './routes/cart.js';
+import addressRoutes from './routes/addresses.js';
+import orderRoutes from './routes/orders.js';
 
 const app = express();
 
@@ -50,6 +52,8 @@ app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api/cart', cartRoutes);
+app.use('/api/addresses', addressRoutes);
+app.use('/api/orders', orderRoutes);
 
 // 404 + central error handler (must be LAST)
 app.use(notFound);
