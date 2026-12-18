@@ -1,0 +1,57 @@
+# BlinkOpen
+
+Demo quick-commerce grocery site (10-minute delivery style). **Portfolio/learning project, not a real store.** Owner: Nanhu (B.Sc. IT student) wants to LEARN: explain what/why in simple words after each step.
+
+## Branding rules
+- Original name, logo (SVG/text) and colors only. No real company logos, colors, fonts, wording or photos.
+- Footer must show: "Demo project for portfolio purposes. Not a real store. No real orders or payments."
+- No real payments or card/UPI data. Checkout = fake "Pay (Demo)" button.
+- Generic product names, free placeholder images.
+
+## Stack
+- Client: React (Vite) + Tailwind + React Router + Zustand
+- Server: Node + Express **4** (not 5: express-mongo-sanitize needs it) + Mongoose + MongoDB
+- Auth: JWT (httpOnly cookies) + bcryptjs (cost 12), zod validation
+- Tests: Vitest + supertest + mongodb-memory-server
+- Plain JavaScript (no TypeScript). Ask before adding any big library.
+
+## Security rules (built in from the start)
+- bcrypt cost 12, min password 8. Same error for wrong email/password.
+- Access token 15 min + refresh token 7 days (stored hashed, rotated, revoked on logout), both httpOnly + sameSite=strict cookies (`secure` in production). Never localStorage.
+- Rate limit login/signup: 5 per 15 min per IP.
+- Admin role checked on the SERVER for every admin route.
+- IDOR: always filter by `req.user.id` from token, never body/URL.
+- Server recalculates ALL prices/fees/totals from DB (`services/pricing.js` is the only place). Ignore client prices.
+- Validate qty (positive int, max per item) and stock; decrement stock atomically (`findOneAndUpdate` with `stock >= qty`).
+- zod on every body/param/query. express-mongo-sanitize + strict schemas; never pass raw req.body to queries.
+- No dangerouslySetInnerHTML; sanitize stored text (sanitize-html).
+- helmet + CSP, CORS only CLIENT_URL with credentials, 10kb body limit, uploads jpg/png/webp <2MB with real-type check and renamed files.
+- No stack traces to client in production; log server-side.
+- Secrets only in `.env` (gitignored); `.env.example` has dummy values.
+- Deployment: Vercel proxies `/api/*` to Render so cookies are same-origin (sameSite=strict works).
+
+## Conventions
+- Money stored as integer paise; format only in UI.
+- Controllers thin, logic in services. `app.js` exports app (no listen) so tests can import it.
+- Small, clear git commit after each step.
+
+## Workflow
+Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait for "next". Final: OWASP Top 10 audit (severity-sorted list, wait for approval before fixing), then README + deployment guide.
+
+## Steps / Progress
+- [x] 0. Setup (git, CLAUDE.md, .gitignore, .env.example, skeleton)
+- [ ] 1. Backend foundation (Express, helmet/CSP, CORS, limits, sanitize, env validation, error handler, test setup)
+- [ ] 2. Models + seed script (80 products, demo user/admin)
+- [ ] 3. Auth (signup/login/refresh/logout/me, rate limits, tests)
+- [ ] 4. Catalog API + delivery check
+- [ ] 5. Pricing service + cart API + totals tests
+- [ ] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
+- [ ] 7. Order tracking + my orders API
+- [ ] 8. Admin API (products, stock, secure upload, order status, tests)
+- [ ] 9. Frontend foundation
+- [ ] 10. Frontend shopping (home, categories, search, cart drawer)
+- [ ] 11. Frontend account flow (auth, checkout, tracking, my orders)
+- [ ] 12. Frontend admin panel
+- [ ] 13. Security test suite + SECURITY.md + npm audit
+- [ ] 14. Final OWASP Top 10 audit
+- [ ] 15. README + deployment guide (Vercel, Render, Atlas)
