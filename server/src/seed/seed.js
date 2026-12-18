@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { slugify } from '../utils/slugify.js';
 import { categories, productsByCategory } from './data.js';
 import { resolveAdminPassword } from './safety.js';
+import { productImagePath } from './generateImages.js';
 import User from '../models/User.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
@@ -48,7 +49,7 @@ export async function seed() {
         mrp: toPaise(mrp),
         price: toPaise(price),
         stock: 20 + ((i * 7) % 60), // 20..79, deterministic
-        image: `/placeholders/${slug}.svg`,
+        image: productImagePath(name), // its own picture (see generateImages.js)
         description: `${name} (${weight}). Demo product for the BlinkOpen portfolio project.`,
         isBestseller: i < 3, // first 3 of each category
       });

@@ -11,7 +11,8 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
     "seed": "node --env-file=.env src/seed/seed.js",
-    "test:security": "vitest run tests/security.test.js"
+    "test:security": "vitest run tests/security.test.js",
+    "images": "node src/seed/generateImages.js"
   },
   "keywords": [],
   "author": "",

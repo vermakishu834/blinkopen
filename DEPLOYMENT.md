@@ -24,7 +24,7 @@
    cd server; npm test; npm audit; cd ..
    cd client; npm test; npm audit; cd ..
    ```
-   (Expect 203 + 64 passing tests and `found 0 vulnerabilities`.)
+   (Expect 207 + 64 passing tests and `found 0 vulnerabilities`.)
 2. Make sure no secret is in git. This must list **only** the two `.env.example` files:
    ```powershell
    git ls-files | Select-String "\.env"

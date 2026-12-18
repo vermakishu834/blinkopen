@@ -80,6 +80,6 @@ describe('L-8: uploaded images do not pile up', () => {
     }
     expect(fs.existsSync(outside)).toBe(true);
     fs.rmSync(outside);
-    expect(await Product.countDocuments({ image: '/placeholders/snacks.svg' })).toBeGreaterThan(0); // seed images untouched
+    expect(await Product.countDocuments({ image: /^\/placeholders\// })).toBeGreaterThan(0); // seed images untouched
   });
 });
