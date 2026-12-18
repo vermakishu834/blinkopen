@@ -50,7 +50,14 @@ app.use(cookieParser());
 //    from body/params/query, e.g. { email: { "$gt": "" } } becomes { email: {} }.
 app.use(mongoSanitize());
 
-// 5. Flood guard for every API route (per IP). Login/signup/refresh have stricter limits of their own.
+// 5. Never let browsers or proxies STORE API answers (orders, profile...). On a shared computer
+//    the Back button could otherwise show the previous person's data after logout.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+// 6. Flood guard for every API route (per IP). Login/signup/refresh have stricter limits of their own.
 app.use('/api', globalLimiter(env.RATE_LIMIT_GLOBAL));
 
 // Routes
