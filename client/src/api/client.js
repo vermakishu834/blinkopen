@@ -41,7 +41,12 @@ async function parse(res) {
   return data;
 }
 
+// Defence in depth: refuse API paths that try to climb out with "../" (also encoded),
+// so a bad value from the URL bar can never turn into a call to some other endpoint.
+const UNSAFE_PATH = /(^|\/)\.{1,2}(\/|$)|%2e|%2f|%5c|\\/i;
+
 export async function request(path, options) {
+  if (UNSAFE_PATH.test(path.split('?')[0])) throw new ApiError(400, 'Invalid request');
   let res;
   try {
     res = await send(path, options);
