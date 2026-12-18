@@ -16,6 +16,11 @@ export const errorHandler = (err, req, res, _next) => {
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Request body too large' });
   }
+  // Upload problems (multer)
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Image must be under 2MB' });
+  if (err.name === 'MulterError') return res.status(400).json({ error: 'Invalid upload' });
+  // Mongoose schema validation (e.g. a required field is empty): the client's fault, not ours
+  if (err.name === 'ValidationError') return res.status(400).json({ error: 'Validation failed' });
   // Bad ObjectId in a URL, etc.
   if (err.name === 'CastError') {
     return res.status(400).json({ error: 'Invalid ID' });

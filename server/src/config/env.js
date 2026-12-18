@@ -11,6 +11,7 @@ const schema = z.object({
   CLIENT_URL: z.string().url(),
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  UPLOAD_DIR: z.string().default('uploads'), // relative to the server folder, or absolute
 });
 
 const parsed = schema.safeParse(process.env);

@@ -5,6 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import mongoSanitize from 'express-mongo-sanitize';
 import { env } from './config/env.js';
+import { UPLOAD_PATH } from './config/paths.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import healthRoutes from './routes/health.js';
 import authRoutes from './routes/auth.js';
@@ -12,6 +13,7 @@ import catalogRoutes from './routes/catalog.js';
 import cartRoutes from './routes/cart.js';
 import addressRoutes from './routes/addresses.js';
 import orderRoutes from './routes/orders.js';
+import adminRoutes from './routes/admin.js';
 
 const app = express();
 
@@ -54,6 +56,20 @@ app.use('/api', catalogRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/admin', adminRoutes);
+
+// Uploaded product images. Only files WE created (random names, verified image types).
+app.use(
+  '/uploads',
+  express.static(UPLOAD_PATH, {
+    index: false,
+    dotfiles: 'ignore',
+    setHeaders: (res) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); // frontend is another origin
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  })
+);
 
 // 404 + central error handler (must be LAST)
 app.use(notFound);

@@ -47,7 +47,7 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - [x] 5. Pricing service + cart API + totals tests
 - [x] 6. Addresses + checkout (server repricing, atomic stock, IDOR-safe orders, tests)
 - [x] 7. Order tracking + my orders API
-- [ ] 8. Admin API (products, stock, secure upload, order status, tests)
+- [x] 8. Admin API (products, stock, secure upload, order status, tests)
 - [ ] 9. Frontend foundation
 - [ ] 10. Frontend shopping (home, categories, search, cart drawer)
 - [ ] 11. Frontend account flow (auth, checkout, tracking, my orders)
@@ -68,3 +68,5 @@ Build ONE step at a time -> explain -> how to run/test -> 2 interview Qs -> wait
 - Checkout (`services/checkout.js`): body is ONLY {addressId, slot}. Flow: validate address (owned + serviceable) -> atomically CLAIM cart (findOneAndDelete) -> priceItems -> per-line atomic decrement (filter stock>=qty AND price unchanged) -> create Order snapshot; on any failure restore stock + cart. Slots in `config/constants.js`. Owned-resource lookups always `{_id, user: req.user.id}` and return 404 (not 403).
 - Order list/detail endpoints exist (step 6); step 7 adds derived live status + countdown.
 - Order status is DERIVED from placedAt/etaAt (`services/orderStatus.js`: placed <15%, packing <50%, out_for_delivery <100%, delivered). `Order.statusLocked` = admin override (step 8 sets status + statusLocked=true). All order responses go through `presentOrder()` (adds `tracking` with steps + secondsRemaining + serverTime; hides statusLocked).
+- Admin API (`routes/admin.js`): `router.use(requireAuth, requireAdmin)` guards everything; money in PAISE (frontend admin form converts ₹->paise). Product image must be `/uploads/<name>` or `/placeholders/<name>` (zod regex). Uploads: multer memory (2MB) + `file-type` magic-byte check (jpg/png/webp only) + random filename into `UPLOAD_DIR` (env, default `uploads`); served at `/uploads`. Admin text is sanitized in zod (`text()` helper) BEFORE slug creation. Cancelling an order restocks exactly once (atomic claim); cancelled is terminal; manual status sets `statusLocked`. Mongoose ValidationError -> 400.
+- Known audit candidates: no global rate limit; no admin action logging; checkout not in a DB transaction; uploaded files orphaned when product deleted.

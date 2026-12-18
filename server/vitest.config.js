@@ -1,4 +1,6 @@
 import { defineConfig } from 'vitest/config';
+import os from 'node:os';
+import path from 'node:path';
 
 export default defineConfig({
   test: {
@@ -10,6 +12,7 @@ export default defineConfig({
       CLIENT_URL: 'http://localhost:5173',
       JWT_ACCESS_SECRET: 'test-access-secret-test-access-secret-123',
       JWT_REFRESH_SECRET: 'test-refresh-secret-test-refresh-secret-123',
+      UPLOAD_DIR: path.join(os.tmpdir(), 'blinkopen-test-uploads'),
     },
     testTimeout: 30000,
     hookTimeout: 120000,
