@@ -12,6 +12,7 @@ export default defineConfig({
       CLIENT_URL: 'http://localhost:5173',
       JWT_ACCESS_SECRET: 'test-access-secret-test-access-secret-123',
       JWT_REFRESH_SECRET: 'test-refresh-secret-test-refresh-secret-123',
+      RATE_LIMIT_GLOBAL: '100000', // the dedicated test below checks the real limiter with a small limit
       UPLOAD_DIR: path.join(os.tmpdir(), 'blinkopen-test-uploads'),
     },
     testTimeout: 30000,

@@ -21,8 +21,9 @@ const schema = z
     // How many reverse proxies sit in front of this server (so req.ip is the REAL client).
     // Render alone = 1. Vercel rewrite -> Render = 2. See SECURITY.md.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
-    // Max API requests per IP per 15 minutes (a general flood guard).
-    RATE_LIMIT_GLOBAL: z.coerce.number().int().min(10).max(1_000_000).default(300),
+    // Max API requests per IP per 15 minutes (a general flood guard). 600 leaves room for the
+    // tracking page, which re-checks the order every 5s (about 180 requests per tab per 15 min).
+    RATE_LIMIT_GLOBAL: z.coerce.number().int().min(10).max(1_000_000).default(600),
   })
   .superRefine((v, ctx) => {
     const bad = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message });

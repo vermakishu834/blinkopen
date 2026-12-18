@@ -55,3 +55,34 @@ describe('H-1: failed logins are also limited per EMAIL (spread-out brute force)
     }
   });
 });
+
+describe('M-3: general flood guard', () => {
+  it('a small global limiter blocks the request over the limit (and sets standard headers)', async () => {
+    const { globalLimiter } = await import('../src/middleware/rateLimiters.js');
+    const a = express();
+    a.use(globalLimiter(3));
+    a.get('/x', (_req, res) => res.json({ ok: true }));
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await request(a).get('/x')).status);
+    expect(codes).toEqual([200, 200, 200, 429]);
+    const blocked = await request(a).get('/x');
+    expect(blocked.headers['ratelimit']).toBeDefined();
+    expect(blocked.body.error).toMatch(/slow down/i);
+  });
+
+  it('RATE_LIMIT_GLOBAL is validated', () => {
+    expect(loadEnv(goodEnv({ RATE_LIMIT_GLOBAL: '500' })).json.env.RATE_LIMIT_GLOBAL).toBe(500);
+    expect(loadEnv(goodEnv({ RATE_LIMIT_GLOBAL: '1' })).code).toBe(1); // too low would break the site
+    expect(loadEnv(goodEnv()).json.env.RATE_LIMIT_GLOBAL).toBe(600);
+  });
+
+  it('refresh/logout limiter blocks the flood (30 per 15 min per IP)', async () => {
+    const ip = freshIp();
+    const codes = [];
+    for (let i = 0; i < 31; i++) {
+      codes.push((await request(app).post('/api/auth/refresh').set('X-Forwarded-For', ip)).status);
+    }
+    expect(codes.slice(0, 30).every((c) => c === 401)).toBe(true); // no cookie: refused, but counted
+    expect(codes[30]).toBe(429);
+  });
+});

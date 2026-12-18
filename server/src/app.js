@@ -14,6 +14,7 @@ import cartRoutes from './routes/cart.js';
 import addressRoutes from './routes/addresses.js';
 import orderRoutes from './routes/orders.js';
 import adminRoutes from './routes/admin.js';
+import { globalLimiter } from './middleware/rateLimiters.js';
 
 const app = express();
 
@@ -48,6 +49,9 @@ app.use(cookieParser());
 // 4. NoSQL injection defence: strips keys starting with "$" or containing "."
 //    from body/params/query, e.g. { email: { "$gt": "" } } becomes { email: {} }.
 app.use(mongoSanitize());
+
+// 5. Flood guard for every API route (per IP). Login/signup/refresh have stricter limits of their own.
+app.use('/api', globalLimiter(env.RATE_LIMIT_GLOBAL));
 
 // Routes
 app.use('/api/health', healthRoutes);

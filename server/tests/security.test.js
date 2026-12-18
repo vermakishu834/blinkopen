@@ -164,6 +164,18 @@ describe('route coverage: no endpoint is accidentally unprotected', () => {
     for (const p of PUBLIC) expect(all).toContain(p);
   });
 
+  it('M-3: every /api route sits behind the global flood guard', () => {
+    const unguarded = routes.filter((r) => !r.chain.includes('globalLimiter'));
+    expect(unguarded.map((r) => `${r.method} ${r.path}`)).toEqual([]);
+  });
+
+  it('M-3: token refresh and logout have their own limiter', () => {
+    for (const p of ['POST /api/auth/refresh', 'POST /api/auth/logout']) {
+      const r = routes.find((x) => `${x.method} ${x.path}` === p);
+      expect(r.chain).toContain('refreshLimiter');
+    }
+  });
+
   it('login and signup are rate limited', () => {
     for (const p of ['POST /api/auth/login', 'POST /api/auth/signup']) {
       const r = routes.find((x) => `${x.method} ${x.path}` === p);

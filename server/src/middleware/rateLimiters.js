@@ -32,3 +32,11 @@ export const loginEmailLimiter = makeLimiter({
   skipSuccessfulRequests: true,
   keyGenerator: (req) => `email:${req.body.email}`,
 });
+
+// M-3: a general flood guard for the whole API, plus a tighter one for token refresh/logout.
+// (Each refresh costs database work, and normal users only refresh about every 15 minutes.)
+export const globalLimiter = (limit) =>
+  makeLimiter({ name: 'globalLimiter', limit, message: 'Too many requests. Please slow down.' });
+export const refreshLimiter = makeLimiter({
+  name: 'refreshLimiter', limit: 30, message: 'Too many requests. Please slow down.',
+});
