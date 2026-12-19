@@ -9,16 +9,19 @@ const DB_NAME = 'blinkopen';
 // Turns the string Atlas gives you (often with <db_password> and no database name) into a usable one.
 // Returns { uri } or { needsPassword: true }; throws a friendly error for anything else.
 export function buildMongoUri(raw, password) {
-  const text = String(raw ?? '').trim().replace(/^["']|["']$/g, '');
-  const m = text.match(/^mongodb\+srv:\/\/([^:@/]+):(.*)@([a-z0-9.-]+\.mongodb\.net)(?:\/([^?]*))?(?:\?(.*))?$/i);
+  const text = String(raw ?? '').trim()
+    .replace(/^[A-Z_]+\s*=\s*/i, '') // Atlas sometimes copies it as MONGODB_URI=...
+    .replace(/^["']|["']$/g, '');
+  const m = text.match(/^mongodb\+srv:\/\/([^:@/]+):(.*)@([a-z0-9.-]+\.mongodb\.net)(?:\/[^?]*)?(?:\?(.*))?$/i);
   if (!m) throw new Error('That is not an Atlas connection string. It must start with mongodb+srv:// and contain .mongodb.net');
-  const [, user, givenPw, host, db, query] = m;
+  const [, user, givenPw, host, query] = m;
   let pw = givenPw;
-  if (pw === '' || /^<.*>$/.test(pw)) {
+  if (pw === '' || /^(<.*>|your_?password)$/i.test(pw)) {
     if (!password) return { needsPassword: true };
+    if (/mongodb(\+srv)?:|\s/i.test(password.trim())) throw new Error('That was not the password. Paste only the password itself.');
     pw = encodeURIComponent(password.trim()); // symbols like @ : / would otherwise break the address
   }
-  return { uri: `mongodb+srv://${user}:${pw}@${host}/${db || DB_NAME}?${query || 'retryWrites=true&w=majority'}` };
+  return { uri: `mongodb+srv://${user}:${pw}@${host}/${DB_NAME}?${query || 'retryWrites=true&w=majority'}` };
 }
 
 // Reuse earlier secrets when the script is run twice (Render may already be using them).

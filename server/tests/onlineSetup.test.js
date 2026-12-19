@@ -19,6 +19,12 @@ describe('buildMongoUri', () => {
     expect(buildMongoUri(raw)).toEqual({ needsPassword: true });
     expect(buildMongoUri(raw, 'p@ss/1').uri).toBe(`mongodb+srv://app:p%40ss%2F1@${HOST}/blinkopen?appName=x`);
   });
+  it('accepts the MONGODB_URI=...YOURPASSWORD.../myapp form and always uses our own database name', () => {
+    const raw = `MONGODB_URI=mongodb+srv://app:YOURPASSWORD@${HOST}/myapp?retryWrites=true&w=majority`;
+    expect(buildMongoUri(raw)).toEqual({ needsPassword: true });
+    expect(buildMongoUri(raw, ' pw1 ').uri).toBe(`mongodb+srv://app:pw1@${HOST}/blinkopen?retryWrites=true&w=majority`);
+    expect(() => buildMongoUri(raw, raw)).toThrow(/not the password/);
+  });
   it('rejects anything that is not Atlas, without repeating it in the error', () => {
     for (const bad of ['', undefined, 'hello', 'mongodb://127.0.0.1/x', 'mongodb+srv://a:SECRET@evil.com/x', `mongodb+srv://${HOST}/`]) {
       expect(() => buildMongoUri(bad)).toThrow(/not an Atlas/);

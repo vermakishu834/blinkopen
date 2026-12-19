@@ -19,7 +19,7 @@ function ask(question, { hidden = false } = {}) {
     let done = false;
     rl.on('SIGINT', () => rl.close());
     rl.on('close', () => { if (!done) reject(new Error('Cancelled. Nothing was changed.')); });
-    rl.question('', (answer) => { done = true; rl.close(); if (hidden) console.log('(received)'); resolve(answer); });
+    rl.question('', (answer) => { done = true; rl.close(); if (hidden) console.log(`(received ${answer.trim().length} characters)`); resolve(answer); });
   });
 }
 
@@ -44,14 +44,25 @@ function explain(err) {
 
 try {
   console.log('\nBlinkOpen online setup. What you paste stays hidden and is only saved on this laptop.\n');
-  const raw = await ask('Paste the Atlas connection string, then press Enter: ', { hidden: true });
+  // ATLAS_URI may hold the address WITHOUT the password, so only the password must be pasted.
+  const raw = process.env.ATLAS_URI || await ask('Paste the Atlas connection string, then press Enter: ', { hidden: true });
   let result = buildMongoUri(raw);
-  if (result.needsPassword) {
-    result = buildMongoUri(raw, await ask('Paste the database user password, then press Enter: ', { hidden: true }));
-    if (result.needsPassword) throw new Error('No password given.');
+  const askPassword = result.needsPassword;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      if (askPassword) {
+        result = buildMongoUri(raw, await ask('Paste the database PASSWORD (right-click), then press Enter: ', { hidden: true }));
+        if (result.needsPassword) throw new Error('No password received.');
+      }
+      console.log('Connecting...');
+      await connect(result.uri);
+      break;
+    } catch (err) {
+      await mongoose.disconnect();
+      if (!askPassword || attempt >= 5 || /Cancelled/.test(err.message)) throw err;
+      console.log(`\nThat did not work: ${explain(err)}\nTry again.\n`);
+    }
   }
-  console.log('Connecting...');
-  await connect(result.uri);
 
   if (await hasRealData(mongoose.connection.db)) {
     const answer = await ask('This database already has orders or customers. Type WIPE to erase them: ');
