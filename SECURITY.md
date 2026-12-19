@@ -8,7 +8,7 @@ This is a **demo portfolio project** (no real payments, no real customers), but 
 - **Tested by**: the test that proves it.
 
 > **Run all security checks:** `cd server && npm run test:security` (the 5 attacks from the brief + route coverage + token + production-mode checks).
-> **Run everything:** `npm test` in `server/` (218 tests) and in `client/` (64 tests).
+> **Run everything:** `npm test` in `server/` (223 tests) and in `client/` (64 tests).
 > **Dependency check:** `npm audit` in both folders (0 vulnerabilities at the time of writing).
 
 A one-line idea behind everything: **the browser is controlled by the user, so the server never trusts it.**

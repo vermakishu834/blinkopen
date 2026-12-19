@@ -3,7 +3,7 @@ import { validate } from '../middleware/validate.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { parseUpload, saveVerifiedImage } from '../middleware/upload.js';
 import {
-  productSchema, stockSchema, adminProductsQuery, adminOrdersQuery, orderStatusSchema, idParams,
+  productSchema, stockSchema, adminProductsQuery, adminOrdersQuery, adminUsersQuery, orderStatusSchema, idParams,
 } from '../validators/admin.js';
 import * as c from '../controllers/adminController.js';
 
@@ -24,5 +24,7 @@ router.post('/uploads', parseUpload, wrap(saveVerifiedImage));
 
 router.get('/orders', validate({ query: adminOrdersQuery }), wrap(c.listOrders));
 router.patch('/orders/:id/status', validate({ params: idParams, body: orderStatusSchema }), wrap(c.setOrderStatus));
+
+router.get('/users', validate({ query: adminUsersQuery }), wrap(c.listUsers)); // view only
 
 export default router;

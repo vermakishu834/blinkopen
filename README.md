@@ -39,6 +39,7 @@ BlinkOpen is my answer to the question *"how do I build a shop where those attac
 **Admin panel** (admin role only)
 - Add / edit / delete products, upload product images, update stock
 - See every customer's orders and change their status (cancelling returns the stock)
+- See who signed up, with search and order counts (view only; passwords, addresses and phone numbers are never sent)
 
 **Seed data:** 6 categories, 80 dummy products, a demo customer and a demo admin.
 
@@ -50,7 +51,7 @@ BlinkOpen is my answer to the question *"how do I build a shop where those attac
 | Backend | Node.js, Express 4, Mongoose (MongoDB) |
 | Auth | JWT in httpOnly cookies, refresh-token rotation, bcrypt (cost 12) |
 | Validation / safety | zod, helmet, express-rate-limit, express-mongo-sanitize, sanitize-html, multer + file-type |
-| Testing | Vitest, supertest, mongodb-memory-server (**282 tests**) |
+| Testing | Vitest, supertest, mongodb-memory-server (**287 tests**) |
 | Hosting (free tier) | Vercel (website + API as a serverless function), MongoDB Atlas (database) |
 
 I would pick the same stack again, with one change: **plain JavaScript** was a deliberate choice to focus on security and architecture. A natural next step is TypeScript.
@@ -146,7 +147,7 @@ blinkopen/
 │   ├── src/services/        pricing (the ONLY money maths), checkout, order status
 │   ├── src/controllers/ routes/ validators/
 │   ├── src/seed/            80 products + demo accounts
-│   └── tests/               218 server tests (incl. tests/security.test.js)
+│   └── tests/               223 server tests (incl. tests/security.test.js)
 ├── api/index.js             Vercel entry point (loads server/src/vercel.js)
 ├── vercel.json              build settings, /api routing, security headers
 ├── SECURITY.md              every protection, the attack, the test
@@ -195,7 +196,7 @@ The seed script refuses to put these public passwords on any non-local database.
 ### Tests
 
 ```bash
-cd server && npm test                 # 218 tests (in-memory MongoDB, nothing touches your data)
+cd server && npm test                 # 223 tests (in-memory MongoDB, nothing touches your data)
 cd server && npm run test:security    # just the security attack suite
 cd client && npm test                 # 64 tests
 npm audit                             # in each folder: 0 vulnerabilities
@@ -212,7 +213,7 @@ npm audit                             # in each folder: 0 vulnerabilities
 | Cart | 🔒 `GET /api/cart`, `PUT /api/cart/items`, `DELETE /api/cart` |
 | Addresses | 🔒 `GET/POST /api/addresses`, `PUT/DELETE /api/addresses/:id` |
 | Orders | 🔒 `GET /api/orders/slots`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id` |
-| Admin | 🛡️ `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id`, `PATCH /api/admin/products/:id/stock`, `POST /api/admin/uploads`, `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status` |
+| Admin | 🛡️ `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id`, `PATCH /api/admin/products/:id/stock`, `POST /api/admin/uploads`, `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`, `GET /api/admin/users` |
 
 ## Deploy it (free)
 

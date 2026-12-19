@@ -5,6 +5,7 @@ import path from 'node:path';
 export default defineConfig({
   test: {
     environment: 'node',
+    setupFiles: ['./tests/helpers/setup.js'],
     // Fake, test-only values so tests never touch real secrets or a real DB.
     env: {
       NODE_ENV: 'test',

@@ -1,6 +1,7 @@
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
 import Order from '../models/Order.js';
+import User from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { slugify } from '../utils/slugify.js';
 import { presentOrder, deriveStatus } from '../services/orderStatus.js';
@@ -67,6 +68,26 @@ export async function deleteProduct(req, res) {
   await tryRemoveImage(deleted.image); // don't leave the picture behind
   audit(req, 'product.delete', { productId: req.params.id });
   res.json({ ok: true });
+}
+
+// View only. Sends just what the page shows: no password hash, address or phone number.
+export async function listUsers(req, res) {
+  const { q, page, limit } = req.query;
+  const match = q && new RegExp(escapeRegex(q), 'i');
+  const filter = match ? { $or: [{ name: match }, { email: match }] } : {};
+  const [users, total] = await Promise.all([
+    User.find(filter).select('name email role createdAt').sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(filter),
+  ]);
+  // One query counts the orders of everyone on this page (instead of one query per person).
+  const counts = await Order.aggregate([
+    { $match: { user: { $in: users.map((u) => u._id) } } },
+    { $group: { _id: '$user', n: { $sum: 1 } } },
+  ]);
+  const byUser = new Map(counts.map((c) => [String(c._id), c.n]));
+  const items = users.map((u) => ({ ...u, orderCount: byUser.get(String(u._id)) ?? 0 }));
+  res.json({ items, page, limit, total, pages: Math.ceil(total / limit) });
 }
 
 export async function listOrders(req, res) {

@@ -11,6 +11,7 @@ export default function AdminLayout() {
       <nav className="mt-3 flex gap-2" aria-label="Admin sections">
         <NavLink to="/admin/products" className={tab}>Products</NavLink>
         <NavLink to="/admin/orders" className={tab}>Orders</NavLink>
+        <NavLink to="/admin/users" className={tab}>Users</NavLink>
       </nav>
       <div className="mt-5"><Outlet /></div>
     </div>

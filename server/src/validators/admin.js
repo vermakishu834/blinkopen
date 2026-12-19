@@ -42,6 +42,9 @@ export const adminProductsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+// Same shape: optional search text + paging.
+export const adminUsersQuery = adminProductsQuery;
+
 export const adminOrdersQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
