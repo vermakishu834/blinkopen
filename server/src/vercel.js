@@ -8,7 +8,7 @@ let connecting;
 
 export default async function handler(req, res) {
   try {
-    connecting ??= mongoose.connect(env.MONGO_URI, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 });
+    connecting ??= mongoose.connect(env.MONGO_URI, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000, family: 4 });
     await connecting;
   } catch (err) {
     connecting = undefined; // try again on the next request

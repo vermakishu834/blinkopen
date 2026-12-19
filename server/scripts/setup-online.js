@@ -23,14 +23,25 @@ function ask(question, { hidden = false } = {}) {
   });
 }
 
+// family: 4 = use IPv4. Atlas rejects IPv6, which many mobile networks prefer (looks like an IP block).
+const BLOCKED = /whitelist|server selection|ReplicaSetNoPrimary|timed out|Could not connect|alert internal error|SSL alert/i;
+
 async function connect(uri) {
-  const opts = { serverSelectionTimeoutMS: 15000 };
-  try {
-    await mongoose.connect(uri, opts);
-  } catch (err) {
-    if (!/querySrv|queryTxt/.test(err.message)) throw err;
-    dns.setServers(['1.1.1.1', '8.8.8.8']); // some home routers cannot look up Atlas addresses
-    await mongoose.connect(uri, opts);
+  // Atlas needs a minute to apply Network Access changes, so keep trying for a while.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await mongoose.connect(uri, { serverSelectionTimeoutMS: 12000, family: 4 });
+    } catch (err) {
+      await mongoose.disconnect();
+      if (/querySrv|queryTxt/.test(err.message) && attempt === 1) {
+        dns.setServers(['1.1.1.1', '8.8.8.8']); // some home routers cannot look up Atlas addresses
+      } else if (!BLOCKED.test(err.message) || attempt >= 7) {
+        throw err;
+      } else {
+        console.log('Atlas is not letting us in yet, trying again...');
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+    }
   }
 }
 
@@ -38,7 +49,7 @@ function explain(err) {
   const msg = String(err?.message ?? err);
   if (/bad auth|authentication failed/i.test(msg)) return 'Atlas refused the username or password. Reset the password under Database Access and try again.';
   if (/querySrv|ENOTFOUND|queryTxt/i.test(msg)) return 'Could not find that cluster. Check the connection string and your internet.';
-  if (/whitelist|server selection|ReplicaSetNoPrimary|timed out|Could not connect/i.test(msg)) return 'Could not reach the database. In Atlas open Network Access, add 0.0.0.0/0, wait 1 minute and try again.';
+  if (BLOCKED.test(msg)) return 'Could not reach the database. In Atlas open Network Access, add 0.0.0.0/0, wait 1 minute and try again.';
   return msg.replace(/\/\/[^@\s]*@/g, '//***@'); // never echo a password
 }
 
