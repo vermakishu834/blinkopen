@@ -12,7 +12,9 @@ export default async function handler(req, res) {
     await connecting;
   } catch (err) {
     connecting = undefined; // try again on the next request
-    console.error('Database connection failed:', err.name);
+    // Codes only: a full error message could contain the server address.
+    const codes = [...(err.reason?.servers?.values() ?? [])].map((d) => d.error?.cause?.code ?? d.error?.name);
+    console.error('Database connection failed:', err.name, err.code ?? '', codes.join(', '));
     res.statusCode = 503;
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ error: 'The store is starting up. Please try again in a moment.' }));
