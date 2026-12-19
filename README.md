@@ -7,21 +7,15 @@
 
 | | |
 |---|---|
-| **Live demo** | **https://blinkopen.vercel.app** _(website is live; the API and database are being connected, so products do not load yet)_ |
+| **Live demo** | **https://blinkopen.vercel.app** |
 | **API health check** | https://blinkopen.vercel.app/api/health |
 | **Demo login** | `user@blinkopen.test` / `Demo@1234` (a normal customer; the admin login is private, ask me for it) |
 
 ## Screenshots
 
-_Add your own screenshots to `docs/screenshots/` and replace these lines (use the exact file names, then the images show up here):_
-
-| Home | Cart drawer | Checkout |
-|---|---|---|
-| `![Home](docs/screenshots/home.png)` | `![Cart](docs/screenshots/cart.png)` | `![Checkout](docs/screenshots/checkout.png)` |
-
-| Order tracking | Admin: products | Mobile view |
-|---|---|---|
-| `![Tracking](docs/screenshots/tracking.png)` | `![Admin](docs/screenshots/admin.png)` | `![Mobile](docs/screenshots/mobile.png)` |
+| Home | Category page |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Snacks category](docs/screenshots/category.png) |
 
 ## The problem
 
