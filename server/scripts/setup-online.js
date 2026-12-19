@@ -1,6 +1,6 @@
 // Prepares the ONLINE database. Run in your own terminal:  npm run setup:online
 // 1) asks for the Atlas connection string (typing is hidden)  2) loads the demo shop into it
-// 3) saves the values Render needs in server/.env.render (ignored by git)
+// 3) saves the server secrets in server/.env.render (ignored by git)
 import dns from 'node:dns';
 import path from 'node:path';
 import readline from 'node:readline';

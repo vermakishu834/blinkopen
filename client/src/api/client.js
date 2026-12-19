@@ -22,7 +22,7 @@ const send = (path, { method = 'GET', body, formData } = {}) =>
   fetch(`${BASE}${path}`, {
     method,
     credentials: 'include',
-    // Never hang forever (a stuck call would block the cart queue). 60s because a free Render
+    // Never hang forever (a stuck call would block the cart queue). 60s because a free
     // server that was asleep needs 30-60s to wake up on the first request.
     signal: AbortSignal.timeout(60000),
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,

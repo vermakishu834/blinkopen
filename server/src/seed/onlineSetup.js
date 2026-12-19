@@ -1,5 +1,5 @@
 // Helpers for `npm run setup:online` (scripts/setup-online.js): prepares a brand-new online database
-// and the secret values Render needs. Nothing here ever PRINTS a secret.
+// and the server secrets. Nothing here ever PRINTS a secret.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parse } from 'dotenv';
@@ -24,7 +24,7 @@ export function buildMongoUri(raw, password) {
   return { uri: `mongodb+srv://${user}:${pw}@${host}/${DB_NAME}?${query || 'retryWrites=true&w=majority'}` };
 }
 
-// Reuse earlier secrets when the script is run twice (Render may already be using them).
+// Reuse earlier secrets when the script is run twice (the live site may already be using them).
 export function loadOrCreateSecrets(file) {
   const old = fs.existsSync(file) ? parse(fs.readFileSync(file)) : {};
   return {
@@ -36,12 +36,12 @@ export function loadOrCreateSecrets(file) {
 
 export function writeSecretsFile(file, uri, s) {
   fs.writeFileSync(file, `# PRIVATE. Never share this file, paste it in a chat, or commit it (git ignores it).
-# --- Copy these three values into Render ---
+# --- Server secrets (for the hosting environment variables) ---
 MONGO_URI=${uri}
 JWT_ACCESS_SECRET=${s.JWT_ACCESS_SECRET}
 JWT_REFRESH_SECRET=${s.JWT_REFRESH_SECRET}
 
-# --- For you only (do NOT put this in Render): admin login on the live site ---
+# --- For you only (do NOT put this on the server): admin login on the live site ---
 # Email: admin@blinkopen.test
 ADMIN_PASSWORD=${s.ADMIN_PASSWORD}
 `, { mode: 0o600 });

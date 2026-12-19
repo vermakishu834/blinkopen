@@ -1,10 +1,13 @@
 import { rateLimit } from 'express-rate-limit';
+import { env } from '../config/env.js';
 import { logSecurity } from '../utils/logger.js';
+import { MongoRateStore } from './mongoRateStore.js';
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
 
 // Builds a limiter with a real function name (so tests can see which routes use it).
-export function makeLimiter({ name, limit, windowMs = FIFTEEN_MIN, message, keyGenerator, skipSuccessfulRequests = false }) {
+export function makeLimiter({ name, limit, windowMs = FIFTEEN_MIN, message, keyGenerator, skipSuccessfulRequests = false,
+  shared = env.RATE_LIMIT_STORE === 'mongo' }) {
   const limiter = rateLimit({
     windowMs,
     limit,
@@ -12,6 +15,7 @@ export function makeLimiter({ name, limit, windowMs = FIFTEEN_MIN, message, keyG
     legacyHeaders: false,
     skipSuccessfulRequests,
     ...(keyGenerator && { keyGenerator }),
+    ...(shared && { store: new MongoRateStore(name) }), // otherwise: in memory
     message: { error: message },
     // Record every blocked request (an attack in progress shows up as a burst of these).
     handler: (req, res, _next, options) => {
@@ -42,7 +46,8 @@ export const loginEmailLimiter = makeLimiter({
 // M-3: a general flood guard for the whole API, plus a tighter one for token refresh/logout.
 // (Each refresh costs database work, and normal users only refresh about every 15 minutes.)
 export const globalLimiter = (limit) =>
-  makeLimiter({ name: 'globalLimiter', limit, message: 'Too many requests. Please slow down.' });
+  // Always in memory: a database write on EVERY request would cost more than it protects.
+  makeLimiter({ name: 'globalLimiter', limit, message: 'Too many requests. Please slow down.', shared: false });
 export const refreshLimiter = makeLimiter({
   name: 'refreshLimiter', limit: 30, message: 'Too many requests. Please slow down.',
 });

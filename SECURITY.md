@@ -8,7 +8,7 @@ This is a **demo portfolio project** (no real payments, no real customers), but 
 - **Tested by**: the test that proves it.
 
 > **Run all security checks:** `cd server && npm run test:security` (the 5 attacks from the brief + route coverage + token + production-mode checks).
-> **Run everything:** `npm test` in `server/` (212 tests) and in `client/` (64 tests).
+> **Run everything:** `npm test` in `server/` (218 tests) and in `client/` (64 tests).
 > **Dependency check:** `npm audit` in both folders (0 vulnerabilities at the time of writing).
 
 A one-line idea behind everything: **the browser is controlled by the user, so the server never trusts it.**
@@ -78,10 +78,11 @@ A one-line idea behind everything: **the browser is controlled by the user, so t
 | 5.6 | **Secrets only in `.env`** (gitignored), validated at startup; `.env.example` has dummy values; app refuses to start with weak secrets | Leaking keys on GitHub; running in production with `secret123`. | `config/env.js`, `.gitignore` | `security.test.js` ("refuses to start without strong secrets") |
 | 5.7 | **Generic error messages** (no Mongoose/ObjectId text) | Learning how the database is built from error messages. | `errorHandler.js` | `security.test.js` ("information disclosure") |
 | 5.8 | **Seed script refuses to run in production** | Demo accounts with public passwords on a live site. | `seed/seed.js` | manual (exits with an error when `NODE_ENV=production`) |
-| 5.9 | **HTTPS in deployment** | Passwords/cookies read on public Wi-Fi. Vercel and Render give HTTPS by default; cookies are `Secure` in production and helmet sends HSTS. | Step 15 guide | production-mode cookie test |
+| 5.9 | **HTTPS in deployment** | Passwords/cookies read on public Wi-Fi. Vercel gives HTTPS by default; cookies are `Secure` in production and helmet sends HSTS. | Step 15 guide | production-mode cookie test |
 | 5.10 | **`Cache-Control: no-store` on every API response** | On a shared computer the Back button (or a proxy) could show the previous person's orders after logout. | `app.js` | `hardening.test.js` |
 | 5.11 | **Fail-safe configuration**: unset `NODE_ENV` means *production*; in production the app refuses placeholder/short/identical JWT secrets and a non-https `CLIENT_URL` | Forgetting one variable would otherwise leak stack traces and drop the cookie `Secure` flag; copying `.env.example` would give attackers publicly known signing keys. | `config/env.js` | `env.test.js` (starts a real child process) |
-| 5.12 | **`TRUST_PROXY` hop count** | Behind Vercel -> Render the server would see Vercel's IP for every user, so one attacker's 5 failed logins would lock out **everyone**. Set it to the real number of proxies (2 for Vercel + Render). | `app.js`, `config/env.js` | `proxyAndLimits.test.js` |
+| 5.12 | **`TRUST_PROXY` hop count** | Behind a hosting proxy the server could see the proxy's IP for every user, so one attacker's 5 failed logins would lock out **everyone**; trusting too many hops would let attackers fake their IP. Set it to the real number of proxies (1 on Vercel). | `app.js`, `config/env.js` | `proxyAndLimits.test.js` |
+| 5.16 | **Login-attempt counters shared in MongoDB** (`RATE_LIMIT_STORE=mongo`) | Serverless hosting runs several copies of the app. With counters in memory, each copy would allow its own 5 attempts. One atomic database step keeps a single count; only hashed keys are stored, never IPs or emails. The general 600-request flood guard stays in memory, so it is per copy. | `middleware/mongoRateStore.js` | `mongoRateStore.test.js` |
 | 5.13 | **Security log + admin audit trail** (one JSON line per event) | Without logs, a brute-force attack, a 403 probe, token theft or an abused admin account leave no trace. Passwords, tokens, cookies and hashes are stripped automatically; emails appear only as a short fingerprint; newlines can't forge fake log lines. | `utils/logger.js` | `logging.test.js` |
 | 5.14 | **Uploaded images are deleted** when a product is deleted or its picture replaced (only our own UUID-named files, never shared ones) | Orphan files slowly fill the disk. | `services/uploads.js` | `uploadsCleanup.test.js` |
 | 5.15 | **Client refuses `../` in API paths and validates order ids** | **Client-side path traversal**: a crafted link `/orders/..%2F..%2Fadmin` would make the victim's browser call a different endpoint with their cookies. | client `api/client.js`, `hooks/useOrder.js` | client `pathSafety.test.js` |
@@ -108,7 +109,7 @@ A full review of the code (as an outside reviewer) found **0 Critical, 1 High, 5
 | M-2 | Placeholder / identical / short secrets were accepted | A02/A05 | **Fixed**: rejected in production |
 | M-3 | No global rate limit; refresh unthrottled | A04/A05 | **Fixed**: 600/15 min per IP globally, 30 on refresh/logout |
 | M-4 | No security logging or admin audit trail | A09 | **Fixed**: `utils/logger.js` |
-| M-5 | React site has no CSP / security headers | A05 | **Open until Step 15** (`vercel.json`) |
+| M-5 | React site has no CSP / security headers | A05 | **Fixed**: strict CSP and headers in `vercel.json` |
 | L-1 | Client-side path traversal via order id | A01 | **Fixed** |
 | L-2 | Private API responses were cacheable | A02 | **Fixed**: `no-store` |
 | L-3 | bcrypt 72-**byte** truncation not enforced | A02 | **Fixed**: byte-length check |
@@ -129,15 +130,15 @@ Deliberate trade-offs for a demo:
 - **Logout leaves the current access token valid for up to 15 minutes** (L-9).
 - **Per-email login lock can be abused** to block one account for 15 minutes (a nuisance, not a breach).
 - **Open-order cap is a soft limit** (two requests in the same millisecond can slip one extra order through).
-- **Uploaded images** are stored on the server's disk (wiped on free Render deploys, so the deployment guide uses another store) and are not re-encoded. Files uploaded but never attached to a product are not cleaned up.
-- **Frontend security headers/CSP** are added at deployment (Step 15, `vercel.json`).
+- **Uploaded images** are stored on temporary disk on the free hosting, so they disappear after a while. They are not re-encoded. Files uploaded but never attached to a product are not cleaned up.
+- **The general flood guard is per copy of the app** on serverless hosting (login, signup and refresh limits are shared).
 - **Logs go to stdout only** (no alerting). Someone has to read them.
 - The demo accounts (`user@blinkopen.test`, `admin@blinkopen.test`) have **published passwords**. Never seed them anywhere real.
 
 ## Pre-deployment checklist
 
 - [ ] `NODE_ENV=production`, two **different** random `JWT_*` secrets (48+ random bytes each), real `MONGO_URI`, `CLIENT_URL` = your site's exact https URL (the app refuses to start otherwise)
-- [ ] `TRUST_PROXY=2` on Render when the site is served through a Vercel `/api` rewrite (1 if Render is called directly). **Verify** after deploying: failed logins from your phone and your laptop must count separately
+- [ ] `TRUST_PROXY=1` and `RATE_LIMIT_STORE=mongo` on Vercel. **Verify** after deploying that the `ip` in the login log line is the visitor's own address
 - [ ] `.env` is not in git (`git ls-files | grep .env` shows only `.env.example`)
 - [ ] `npm audit` clean in both folders
 - [ ] `npm test` passes in both folders

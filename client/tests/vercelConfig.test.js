@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 
-const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+const config = JSON.parse(fs.readFileSync('../vercel.json', 'utf8'));
 const headers = Object.fromEntries(config.headers[0].headers.map((h) => [h.key, h.value]));
 const csp = Object.fromEntries(headers['Content-Security-Policy'].split(';').map((d) => {
   const [name, ...values] = d.trim().split(/\s+/);
@@ -37,12 +37,11 @@ describe('M-5: frontend security headers (vercel.json)', () => {
 
 describe('Vercel rewrites (same-origin API, so SameSite=Strict cookies work)', () => {
   const [api, uploads, spa] = config.rewrites;
-  it('proxies /api and /uploads to the https backend, keeping the path', () => {
-    expect(api.source).toBe('/api/:path*');
-    expect(api.destination).toMatch(/^https:\/\/[^/]+\/api\/:path\*$/);
-    expect(uploads.source).toBe('/uploads/:path*');
-    expect(uploads.destination).toMatch(/^https:\/\/[^/]+\/uploads\/:path\*$/);
-    expect(new URL(api.destination.replace(':path*', 'x')).host).toBe(new URL(uploads.destination.replace(':path*', 'x')).host);
+  it('sends /api and /uploads to the Express function on the SAME site', () => {
+    expect(api).toEqual({ source: '/api/(.*)', destination: '/api/index' });
+    expect(uploads).toEqual({ source: '/uploads/(.*)', destination: '/api/index' });
+    expect(JSON.stringify(config.rewrites)).not.toContain('http'); // never another server
+    expect(fs.existsSync('../api/index.js')).toBe(true);
   });
   it('falls back to index.html for client-side routes, and only AFTER the API rules', () => {
     expect(spa).toEqual({ source: '/(.*)', destination: '/index.html' });

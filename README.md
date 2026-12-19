@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | **Live demo** | **https://blinkopen.vercel.app** _(website is live; the API and database are being connected, so products do not load yet)_ |
-| **API health check** | _add your Render link here_ `/api/health` |
+| **API health check** | https://blinkopen.vercel.app/api/health |
 | **Demo login** | `user@blinkopen.test` / `Demo@1234` (a normal customer; the admin login is private, ask me for it) |
 
 ## Screenshots
@@ -56,8 +56,8 @@ BlinkOpen is my answer to the question *"how do I build a shop where those attac
 | Backend | Node.js, Express 4, Mongoose (MongoDB) |
 | Auth | JWT in httpOnly cookies, refresh-token rotation, bcrypt (cost 12) |
 | Validation / safety | zod, helmet, express-rate-limit, express-mongo-sanitize, sanitize-html, multer + file-type |
-| Testing | Vitest, supertest, mongodb-memory-server (**276 tests**) |
-| Hosting (free tier) | Vercel (frontend), Render (API), MongoDB Atlas (database) |
+| Testing | Vitest, supertest, mongodb-memory-server (**282 tests**) |
+| Hosting (free tier) | Vercel (website + API as a serverless function), MongoDB Atlas (database) |
 
 I would pick the same stack again, with one change: **plain JavaScript** was a deliberate choice to focus on security and architecture. A natural next step is TypeScript.
 
@@ -68,24 +68,20 @@ flowchart LR
   subgraph Browser
     SPA["React app (Vite, Tailwind, Zustand)"]
   end
-  subgraph Vercel
+  subgraph Vercel["Vercel (one site)"]
     STATIC["Static files + security headers (strict CSP)"]
-    REWRITE["Rewrite: /api and /uploads"]
-  end
-  subgraph Render
-    API["Express API"]
+    API["Express API as a serverless function"]
     GUARDS["helmet, CORS, rate limits, zod, sanitizers, auth + role checks"]
   end
   DB[("MongoDB Atlas")]
 
   SPA -->|"page and assets"| STATIC
-  SPA -->|"same-origin /api calls with httpOnly cookies"| REWRITE
-  REWRITE --> API
+  SPA -->|"same-origin /api calls with httpOnly cookies"| API
   API --- GUARDS
   API --> DB
 ```
 
-The browser only ever talks to **one origin** (the Vercel site). Vercel forwards `/api/*` to Render. That is what lets the login cookies be `SameSite=Strict`, the strictest setting.
+The website and the API share **one origin**. That is what lets the login cookies be `SameSite=Strict`, the strictest setting. Because serverless hosting can run several copies of the API, login-attempt counters live in MongoDB, so all copies share one limit.
 
 ### What happens when you press "Pay (Demo)"
 
@@ -148,7 +144,7 @@ blinkopen/
 │   ├── src/store/           Zustand stores: auth, cart, toast, location
 │   ├── src/components/      UI pieces (cards, cart drawer, header, admin form...)
 │   ├── src/pages/           Home, Category, Search, Checkout, Tracking, Orders, Admin...
-│   └── vercel.json          security headers + /api proxy rewrite
+│   └── tests/              client tests
 ├── server/
 │   ├── src/config/          env validation, cookies, constants (business rules)
 │   ├── src/models/          User, Product, Category, Cart, Order, Address, RefreshToken
@@ -156,7 +152,9 @@ blinkopen/
 │   ├── src/services/        pricing (the ONLY money maths), checkout, order status
 │   ├── src/controllers/ routes/ validators/
 │   ├── src/seed/            80 products + demo accounts
-│   └── tests/               212 server tests (incl. tests/security.test.js)
+│   └── tests/               218 server tests (incl. tests/security.test.js)
+├── api/index.js             Vercel entry point (loads server/src/vercel.js)
+├── vercel.json              build settings, /api routing, security headers
 ├── SECURITY.md              every protection, the attack, the test
 ├── DEPLOYMENT.md            step-by-step free deployment
 └── CLAUDE.md                project notes and conventions
@@ -195,14 +193,15 @@ The seed script refuses to put these public passwords on any non-local database.
 | `MONGO_URI` | MongoDB connection string |
 | `CLIENT_URL` | Exact URL of the website (CORS allows only this) |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Two **different** random secrets (48+ characters in production) |
-| `TRUST_PROXY` | Number of proxies in front of the API (1 = Render, 2 = Vercel rewrite → Render) |
+| `TRUST_PROXY` | Number of proxies in front of the API (1 on Vercel) |
+| `RATE_LIMIT_STORE` | `memory` locally, `mongo` on serverless hosting (counters shared by all copies) |
 | `RATE_LIMIT_GLOBAL` | Max API requests per IP per 15 min (default 600) |
 | `UPLOAD_DIR` | Where product images are saved (default `uploads`) |
 
 ### Tests
 
 ```bash
-cd server && npm test                 # 212 tests (in-memory MongoDB, nothing touches your data)
+cd server && npm test                 # 218 tests (in-memory MongoDB, nothing touches your data)
 cd server && npm run test:security    # just the security attack suite
 cd client && npm test                 # 64 tests
 npm audit                             # in each folder: 0 vulnerabilities
@@ -223,7 +222,7 @@ npm audit                             # in each folder: 0 vulnerabilities
 
 ## Deploy it (free)
 
-Vercel + Render + MongoDB Atlas, step by step: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+Vercel + MongoDB Atlas, step by step: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ## What I learned
 
@@ -233,7 +232,7 @@ _Edit this section in your own words before you publish: interviewers will ask a
 - **Race conditions are real.** "Read the stock, then write it back" lets two buyers get the last item. One atomic database operation fixes it, and I wrote a test that fires both requests at once.
 - **Authorization is not authentication.** Logging in proves who you are; every query still has to check what you may touch (IDOR), and the role check has to live on the server, in one place that cannot be forgotten.
 - **Security needs tests that can fail.** I broke my own admin guard on purpose to confirm the tests caught it, and I wrote a test that scans every route so a future route cannot silently skip the login check.
-- **Reviewing finds what testing doesn't.** My own audit found a rate-limit problem that would only appear behind Vercel's proxy, and an insecure default environment. Both were invisible in local testing.
+- **Reviewing finds what testing doesn't.** My own audit found a rate-limit problem that would only appear behind a hosting proxy, and an insecure default environment. Both were invisible in local testing.
 - **Deployment changes the threat model.** Cookies, proxies, cold starts, ephemeral disks and public demo passwords all behave differently in production.
 - **Trade-offs are part of the job.** I documented what I accepted (for example, signup reveals registered emails) instead of pretending it was perfect.
 
@@ -241,7 +240,7 @@ _Edit this section in your own words before you publish: interviewers will ask a
 
 - Payments are simulated on purpose. Real payments would use a provider's hosted checkout and signed webhooks.
 - No email verification or password reset.
-- Free Render servers sleep after 15 minutes idle (the first request takes up to a minute), and product images uploaded through the admin panel are lost when the server restarts (see DEPLOYMENT.md).
+- The first visit after a quiet period is a little slower, and product images uploaded through the admin panel are temporary on free hosting (see DEPLOYMENT.md).
 - The full list, with reasons, is in [SECURITY.md](SECURITY.md#known-limitations-honest-list).
 
 ## License and disclaimer

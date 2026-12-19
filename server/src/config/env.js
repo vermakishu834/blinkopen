@@ -20,11 +20,13 @@ const schema = z
     JWT_REFRESH_SECRET: z.string().min(32, 'must be at least 32 characters'),
     UPLOAD_DIR: z.string().default('uploads'), // relative to the server folder, or absolute
     // How many reverse proxies sit in front of this server (so req.ip is the REAL client).
-    // Render alone = 1. Vercel rewrite -> Render = 2. See SECURITY.md.
+    // Vercel = 1. See SECURITY.md.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
     // Max API requests per IP per 15 minutes (a general flood guard). 600 leaves room for the
     // tracking page, which re-checks the order every 5s (about 180 requests per tab per 15 min).
     RATE_LIMIT_GLOBAL: z.coerce.number().int().min(10).max(1_000_000).default(600),
+    // Where login/signup/refresh counters live. Use "mongo" when several copies of the app run (Vercel).
+    RATE_LIMIT_STORE: z.enum(['memory', 'mongo']).default('memory'),
   })
   .superRefine((v, ctx) => {
     const bad = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message });
